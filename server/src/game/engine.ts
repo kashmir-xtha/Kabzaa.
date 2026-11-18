@@ -689,9 +689,6 @@ function validateTradeSide(room: Room, ownerId: string, side: TradeSide, label: 
     if ((room.houses[tileIndex] ?? 0) > 0) {
       throw new GameError(`Sell the houses on ${tile.name} before trading it.`);
     }
-    if (room.mortgaged[tileIndex]) {
-      throw new GameError(`${tile.name} is mortgaged — unmortgage it before trading.`);
-    }
   }
 }
 
@@ -704,7 +701,6 @@ function pruneInvalidTrades(room: Room) {
       return false;
     }
 
-    // If in debt (< 0), they cannot offer cash; if positive, they must have enough cash to cover the offer
     const fromHasEnoughMoney = fromPlayer.money >= 0 ? fromPlayer.money >= trade.offer.money : trade.offer.money === 0;
     const toHasEnoughMoney = toPlayer.money >= 0 ? toPlayer.money >= trade.request.money : trade.request.money === 0;
 
@@ -713,11 +709,11 @@ function pruneInvalidTrades(room: Room) {
     }
 
     const fromStillOwnsAll = trade.offer.tiles.every(
-      (tileIdx) => room.ownership[tileIdx] === fromPlayer.id && (room.houses[tileIdx] ?? 0) === 0 && !room.mortgaged[tileIdx]
+      (tileIdx) => room.ownership[tileIdx] === fromPlayer.id && (room.houses[tileIdx] ?? 0) === 0
     );
 
     const toStillOwnsAll = trade.request.tiles.every(
-      (tileIdx) => room.ownership[tileIdx] === toPlayer.id && (room.houses[tileIdx] ?? 0) === 0 && !room.mortgaged[tileIdx]
+      (tileIdx) => room.ownership[tileIdx] === toPlayer.id && (room.houses[tileIdx] ?? 0) === 0
     );
 
     if (!fromStillOwnsAll || !toStillOwnsAll) {
@@ -771,7 +767,7 @@ export function resolveTrade(room: Room, playerId: string, tradeId: string, acce
   }
 
   const tilesStillValid = (side: TradeSide, ownerId: string) =>
-    side.tiles.every((t) => room.ownership[t] === ownerId && (room.houses[t] ?? 0) === 0 && !room.mortgaged[t]);
+    side.tiles.every((t) => room.ownership[t] === ownerId && (room.houses[t] ?? 0) === 0);
 
   const fromHasEnoughMoney = fromPlayer && (fromPlayer.money >= 0 ? fromPlayer.money >= trade.offer.money : trade.offer.money === 0);
   const toHasEnoughMoney = toPlayer && (toPlayer.money >= 0 ? toPlayer.money >= trade.request.money : trade.request.money === 0);

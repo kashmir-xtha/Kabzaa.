@@ -33,18 +33,57 @@ function getTileFlag(tileName: string): string | undefined {
   return undefined;
 }
 
-function ColoredSideSummary({ side, colorClass }: { side: { money: number; tiles: number[] }; colorClass?: string }) {
-  const names = side.tiles.map((i) => BOARD[i]?.name).filter(Boolean);
-  const parts: string[] = [];
-  if (side.money > 0) parts.push(`$${side.money.toLocaleString()}`);
-  parts.push(...names);
+function ColoredSideSummary({
+  side,
+  mortgaged,
+  colorClass,
+}: {
+  side: { money: number; tiles: number[] };
+  mortgaged: Record<number, boolean>;
+  colorClass?: string;
+}) {
+  const parts: React.ReactNode[] = [];
+
+  if (side.money > 0) {
+    parts.push(<span key="money">${side.money.toLocaleString()}</span>);
+  }
+
+  side.tiles.forEach((tileIdx) => {
+    const tile = BOARD[tileIdx];
+    if (!tile) return;
+    const isMortgaged = Boolean(mortgaged[tileIdx]);
+    parts.push(
+      <span key={tileIdx} className="inline-flex items-center gap-1">
+        <span>{tile.name}</span>
+        {isMortgaged && (
+          <span
+            className="text-[9px] font-mono uppercase px-1 py-0.2 rounded bg-amber/20 text-amber border border-amber/40"
+          >
+            Mortgaged
+          </span>
+        )}
+      </span>
+    );
+  });
+
   if (parts.length === 0) return <span className="text-slate italic">Nothing</span>;
-  return <span className={colorClass ?? "text-parchment font-medium"}>{parts.join(", ")}</span>;
+
+  return (
+    <span className={`${colorClass ?? "text-parchment font-medium"} inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5`}>
+      {parts.map((part, idx) => (
+        <span key={idx} className="inline-flex items-center">
+          {part}
+          {idx < parts.length - 1 && <span>,</span>}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function TradeCard({
   trade,
   players,
+  mortgaged,
   currentUserId,
   onAccept,
   onDecline,
@@ -53,6 +92,7 @@ function TradeCard({
 }: {
   trade: TradeOffer;
   players: Player[];
+  mortgaged: Record<number, boolean>;
   currentUserId: string;
   onAccept?: () => void;
   onDecline?: () => void;
@@ -92,10 +132,10 @@ function TradeCard({
 
       <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
         <span className="text-slate font-mono">Offered:</span>
-        <ColoredSideSummary side={trade.offer} colorClass={offerColor} />
+        <ColoredSideSummary side={trade.offer} mortgaged={mortgaged} colorClass={offerColor} />
 
         <span className="text-slate font-mono">For:</span>
-        <ColoredSideSummary side={trade.request} colorClass={requestColor} />
+        <ColoredSideSummary side={trade.request} mortgaged={mortgaged} colorClass={requestColor} />
       </div>
 
       {(isIncoming || isOutgoing) && (
@@ -271,15 +311,18 @@ function TradeComposer({
               >
                 {myTiles.map((t) => {
                   const isSelected = offerTiles.includes(t.index);
+                  const amount = Math.floor((Math.floor((t.price ?? 0) / 2) * 1.1));
+                  const isMortgaged = Boolean(room.mortgaged[t.index]);
                   const flagSrc = getTileFlag(t.name);
 
                   return (
                     <div
                       key={t.index}
                       onClick={() => toggle(offerTiles, setOfferTiles, t.index)}
+                      title={isMortgaged ? `This property is mortgaged and will require paying $${amount} to unmortgage it` : t.name}
                       className={`flex items-center gap-2 py-1.5 px-1 cursor-pointer transition-all duration-200 transform ${isSelected
-                          ? "text-signal font-semibold translate-x-2"
-                          : "text-parchment/80 hover:text-parchment hover:translate-x-1"
+                        ? "text-signal font-semibold translate-x-2"
+                        : "text-parchment/80 hover:text-parchment hover:translate-x-1"
                         }`}
                     >
                       {flagSrc ? (
@@ -290,6 +333,27 @@ function TradeComposer({
                         <div className="w-5 h-5 rounded-full bg-ink-border/40 shrink-0 flex items-center justify-center text-[9px] font-mono">🏠</div>
                       )}
                       <span className="text-xs truncate">{t.name}</span>
+                      {isMortgaged && (
+                        <span className="ml-auto text-amber">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.75}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="w-4.5 h-4.5"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >{/* Clean House Outline */}
+                            <path d="M3 10.5L12 3l9 7.5" />
+                            <path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+
+                            {/* Centered Dollar Sign */}
+                            <path d="M12 9.5v8" />
+                            <path d="M14.5 11.5c0-1-1.1-1.5-2.5-1.5s-2.5.5-2.5 1.5 1.1 1.5 2.5 1.5 2.5.5 2.5 1.5-1.1 1.5-2.5 1.5-2.5-.5-2.5-1.5" />
+                          </svg>
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -333,15 +397,18 @@ function TradeComposer({
               >
                 {theirTiles.map((t) => {
                   const isSelected = requestTiles.includes(t.index);
+                  const amount = Math.floor((Math.floor((t.price ?? 0) / 2) * 1.1));
+                  const isMortgaged = Boolean(room.mortgaged[t.index]);
                   const flagSrc = getTileFlag(t.name);
 
                   return (
                     <div
                       key={t.index}
                       onClick={() => toggle(requestTiles, setRequestTiles, t.index)}
+                      title={isMortgaged ? `This property is mortgaged and will require paying $${amount} to unmortgage it` : t.name}
                       className={`flex items-center gap-2 py-1.5 px-1 cursor-pointer transition-all duration-200 transform ${isSelected
-                          ? "text-teal font-semibold translate-x-2"
-                          : "text-parchment/80 hover:text-parchment hover:translate-x-1"
+                        ? "text-teal font-semibold translate-x-2"
+                        : "text-parchment/80 hover:text-parchment hover:translate-x-1"
                         }`}
                     >
                       {flagSrc ? (
@@ -352,6 +419,27 @@ function TradeComposer({
                         <div className="w-5 h-5 rounded-full bg-ink-border/40 shrink-0 flex items-center justify-center text-[9px] font-mono">🏠</div>
                       )}
                       <span className="text-xs truncate">{t.name}</span>
+                      {isMortgaged && (
+                        <span className="ml-auto text-amber">
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.75}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="w-4.5 h-4.5"
+                            xmlns="http://www.w3.org/2000/svg"
+                          >{/* Clean House Outline */}
+                            <path d="M3 10.5L12 3l9 7.5" />
+                            <path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9" />
+
+                            {/* Centered Dollar Sign */}
+                            <path d="M12 9.5v8" />
+                            <path d="M14.5 11.5c0-1-1.1-1.5-2.5-1.5s-2.5.5-2.5 1.5 1.1 1.5 2.5 1.5 2.5.5 2.5 1.5-1.1 1.5-2.5 1.5-2.5-.5-2.5-1.5" />
+                          </svg>
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -453,6 +541,7 @@ export default function TradePanel({ room, me }: { room: Room; me: Player }) {
                 key={t.id}
                 trade={t}
                 players={room.players}
+                mortgaged={room.mortgaged}
                 currentUserId={me.id}
                 onAccept={() => respondToTrade(t.id, true)}
                 onDecline={() => respondToTrade(t.id, false)}
