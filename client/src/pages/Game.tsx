@@ -241,6 +241,7 @@ export default function Game() {
             players={currentDisplayedRoom.players}
             ownership={currentDisplayedRoom.ownership}
             houses={currentDisplayedRoom.houses}
+            mortgaged={currentDisplayedRoom.mortgaged}
             bountyPool={currentDisplayedRoom.bountyPool ?? 100}
           >
             <CenterPanel
@@ -595,7 +596,7 @@ function CenterPanel({
 function renderStyledLogMessage(message: string) {
   // We can split or match keywords to apply custom styles
   // For example, splitting by words or checking includes for color tagging
-  const parts = message.split(/(\bTwist\b|\bTWIST\b|\bTreasure\b|\bTREASURE\b|\bHigh Stakes\b|\bPrison\b|\bVacation\b|\bdoubles\b|\bbankrupt\b|\bWAGER WIN\b|\bWAGER LOSS\b|\bIncome Tax\b|\bLuxury Toll\b)/g);
+  const parts = message.split(/(\bmortgaged\b|\bTwist\b|\bTWIST\b|\bTreasure\b|\bTREASURE\b|\bHigh Stakes\b|\bPrison\b|\bVacation\b|\bdoubles\b|\bbankrupt\b|\bWAGER WIN\b|\bWAGER LOSS\b|\bIncome Tax\b|\bLuxury Toll\b)/g);
   console.log(parts)
 
   return parts.map((part, index) => {
@@ -622,6 +623,8 @@ function renderStyledLogMessage(message: string) {
         return <span key={index} className="text-teal font-semibold">{part}</span>;
       case "bankrupt":
         return <span key={index} className="text-signal font-bold">{part}</span>;
+      case "mortgaged":
+        return <span key={index} className="text-white font-bold">{part}</span>
       default:
         return part;
     }

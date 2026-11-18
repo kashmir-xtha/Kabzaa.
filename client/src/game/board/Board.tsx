@@ -51,12 +51,14 @@ export default function Board({
   players,
   ownership,
   houses,
+  mortgaged = {},
   bountyPool = 100,
   children,
 }: {
   players: Player[];
   ownership: Record<number, string>;
   houses: Record<number, number>;
+  mortgaged: Record<number, boolean>;
   bountyPool?: number;
   children: ReactNode;
 }) {
@@ -127,7 +129,7 @@ export default function Board({
     players,
     ownership,
     houses,
-    mortgaged: {},
+    mortgaged,
     mode: "standard",
   } as unknown as Room;
 

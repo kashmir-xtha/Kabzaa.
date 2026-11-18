@@ -287,6 +287,11 @@ function movePlayer(room: Room, player: Player, steps: number): MoveResult {
     } else if (ownerId !== player.id) {
       const owner = room.players.find((p) => p.id === ownerId);
 
+      // Check if the tile is mortgaged
+      if (room.mortgaged && room.mortgaged[tile.index]) {
+        addLog(room, `${player.nickname} landed on ${tile.name}, but it's mortgaged, So rent is $0!`);
+      }
+
       // Check if the owner is locked up in Holding (Prison)
       if (owner && owner.inJail) {
         addLog(room, `${player.nickname} landed on ${owner.nickname}'s property, but since ${owner.nickname} is in Holding, no rent is due!`);
