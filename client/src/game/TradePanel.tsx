@@ -5,7 +5,20 @@ import { useRoom } from "./RoomContext";
 import type { Player, Room, TradeOffer } from "../types";
 
 function tradeableTiles(room: Room, ownerId: string) {
-  return BOARD.filter((t) => room.ownership[t.index] === ownerId && (room.houses[t.index] ?? 0) === 0);
+  // Find all property groups that have at least one house built on any of their tiles
+  const groupsWithHouses = new Set<string>();
+  BOARD.forEach((t) => {
+    if (t.group && (room.houses[t.index] ?? 0) > 0) {
+      groupsWithHouses.add(t.group);
+    }
+  });
+
+  return BOARD.filter((t) => {
+    if (room.ownership[t.index] !== ownerId) return false;
+    if ((room.houses[t.index] ?? 0) > 0) return false;
+    if (t.group && groupsWithHouses.has(t.group)) return false;
+    return true;
+  });
 }
 
 function getTileFlag(tileName: string): string | undefined {
@@ -52,19 +65,15 @@ function TradeCard({
   const isIncoming = trade.toId === currentUserId;
   const isOutgoing = trade.fromId === currentUserId;
 
-  // Color mapping based on user perspective:
-  // Outgoing: Offer = Red (giving away), Request = Green (getting)
-  // Incoming: Offer = Green (getting from them), Request = Red (giving to them)
-  // Spectator: Default parchment
   let offerColor = "text-parchment font-medium";
   let requestColor = "text-parchment font-medium";
 
   if (isOutgoing) {
-    offerColor = "text-signal font-medium"; // Red (leaving inventory)
-    requestColor = "text-teal font-medium";   // Green (what we get)
+    offerColor = "text-signal font-medium";
+    requestColor = "text-teal font-medium";
   } else if (isIncoming) {
-    offerColor = "text-teal font-medium";   // Green (what we get)
-    requestColor = "text-signal font-medium"; // Red (what we give)
+    offerColor = "text-teal font-medium";
+    requestColor = "text-signal font-medium";
   }
 
   return (

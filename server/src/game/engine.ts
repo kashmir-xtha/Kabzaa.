@@ -699,7 +699,11 @@ function pruneInvalidTrades(room: Room) {
       return false;
     }
 
-    if (fromPlayer.money < trade.offer.money || toPlayer.money < trade.request.money) {
+    // If in debt (< 0), they cannot offer cash; if positive, they must have enough cash to cover the offer
+    const fromHasEnoughMoney = fromPlayer.money >= 0 ? fromPlayer.money >= trade.offer.money : trade.offer.money === 0;
+    const toHasEnoughMoney = toPlayer.money >= 0 ? toPlayer.money >= trade.request.money : trade.request.money === 0;
+
+    if (!fromHasEnoughMoney || !toHasEnoughMoney) {
       return false;
     }
 
@@ -764,13 +768,16 @@ export function resolveTrade(room: Room, playerId: string, tradeId: string, acce
   const tilesStillValid = (side: TradeSide, ownerId: string) =>
     side.tiles.every((t) => room.ownership[t] === ownerId && (room.houses[t] ?? 0) === 0 && !room.mortgaged[t]);
 
+  const fromHasEnoughMoney = fromPlayer && (fromPlayer.money >= 0 ? fromPlayer.money >= trade.offer.money : trade.offer.money === 0);
+  const toHasEnoughMoney = toPlayer && (toPlayer.money >= 0 ? toPlayer.money >= trade.request.money : trade.request.money === 0);
+
   const stillValid =
     Boolean(fromPlayer) &&
     Boolean(toPlayer) &&
     tilesStillValid(trade.offer, trade.fromId) &&
     tilesStillValid(trade.request, trade.toId) &&
-    fromPlayer!.money >= trade.offer.money &&
-    toPlayer!.money >= trade.request.money;
+    fromHasEnoughMoney &&
+    toHasEnoughMoney;
 
   room.trades.splice(idx, 1);
 

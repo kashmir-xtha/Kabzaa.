@@ -680,7 +680,7 @@ function PlayerMoneyDisplay({ money }: { money: number }) {
 
   return (
     <span className="relative inline-block">
-      <span className={`transition-all duration-300 font-mono inline-block ${mainColorClass}`}>
+      <span className={`transition-all duration-300 font-mono inline-block ${mainColorClass} ${money < 0 ? "text-signal font-bold" : ""}`}>
         ${money.toLocaleString()}
       </span>
 
