@@ -75,18 +75,30 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     function onConnect() {
       setConnected(true);
       const session = loadSession();
+      console.log("[rejoin] session:", session);
       if (session && !hasAttemptedRejoin.current) {
         hasAttemptedRejoin.current = true;
-        emitWithAck<{ room: Room; playerId: string }>("room:rejoin", session).then((res) => {
+        emitWithAck<{ room: Room; playerId: string }>("room:rejoin", {
+          code: session.roomCode,
+          playerId: session.playerId,
+        }).then((res) => {
+          console.log("[rejoin] ack:", res);
           if (res.ok) {
             setRoom(res.data.room);
             setPlayerId(res.data.playerId);
-          } else {
+          } else if (res.error !== "The server didn't respond in time.") {
             clearSession();
           }
           setConnecting(false);
         });
       } else {
+        setConnecting(false);
+      }
+    }
+
+    function onConnectError() {
+      setConnected(false);
+      if (!loadSession()) {
         setConnecting(false);
       }
     }
@@ -104,6 +116,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     }
 
     socket.on("connect", onConnect);
+    socket.on("connect_error", onConnectError);
     socket.on("disconnect", onDisconnect);
     socket.on("room:kicked", onKicked);
     socket.on("room:state", onRoomState);
@@ -111,6 +124,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
 
     return () => {
       socket.off("connect", onConnect);
+      socket.off("connect_error", onConnectError);
       socket.off("disconnect", onDisconnect);
       socket.off("room:state", onRoomState);
       socket.off("room:kicked", onKicked);

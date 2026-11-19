@@ -597,7 +597,6 @@ function renderStyledLogMessage(message: string) {
   // We can split or match keywords to apply custom styles
   // For example, splitting by words or checking includes for color tagging
   const parts = message.split(/(\bmortgaged\b|\bTwist\b|\bTWIST\b|\bTreasure\b|\bTREASURE\b|\bHigh Stakes\b|\bPrison\b|\bVacation\b|\bdoubles\b|\bbankrupt\b|\bWAGER WIN\b|\bWAGER LOSS\b|\bIncome Tax\b|\bLuxury Toll\b)/g);
-  console.log(parts)
 
   return parts.map((part, index) => {
     switch (part) {
@@ -726,11 +725,15 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
       <div className="flex flex-col gap-1.5">
         {room.players.map((p) => {
           const prisonVisits = p.prisonCount || 0;
+          const isOffline = !p.bankrupt && !p.connected;
+          const isDimmed = p.bankrupt || isOffline;
+
           return (
             <div
               key={p.id}
-              className={`flex items-center gap-2.5 px-2.5 py-1.5 border transition-colors ${p.id === currentTurnId ? "border-amber bg-ink-raised-2" : "border-ink-border/50 bg-ink/40"
-                } ${p.bankrupt ? "opacity-40" : ""}`}
+              className={`flex items-center gap-2.5 px-2.5 py-1.5 border transition-colors ${
+                p.id === currentTurnId ? "border-amber bg-ink-raised-2" : "border-ink-border/50 bg-ink/40"
+              } ${isDimmed ? "opacity-45" : ""}`}
             >
               <AvatarBadge id={p.avatar} size={30} />
               <div className="min-w-0 flex-1">
@@ -739,7 +742,6 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
                   {p.id === playerId && <span className="text-[10px] text-slate shrink-0">(you)</span>}
                   {p.id === currentTurnId && !p.bankrupt && <span className="text-[10px] text-amber shrink-0">●</span>}
 
-                  {/* Prison Icon & Counter Badge */}
                   {prisonVisits > 0 && (
                     <div
                       className="flex items-center gap-0.5 ml-auto text-signal bg-signal/10 border border-signal/30 px-1 rounded text-[8px] font-mono shrink-0"
@@ -760,9 +762,9 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
                     <>
                       <PlayerMoneyDisplay money={p.money} />
                       {ownedCount(p.id) > 0 && <span>{ownedCount(p.id)} owned</span>}
+                      {isOffline && <span className="text-amber font-sans font-semibold">Offline</span>}
                       {p.inJail && <span className="text-signal font-sans font-medium">Holding</span>}
                       {p.onVacation && <span className="text-blue-400 font-sans font-medium">Vacation</span>}
-                      {/* --- Display Free Pass count if they have any --- */}
                       {p.freePassCount && p.freePassCount > 0 ? (
                         <span className="text-amber font-sans font-semibold bg-amber/10 border border-amber/30 px-1 rounded" title="Prison escape pass">
                           🎟️ {p.freePassCount > 1 ? `(${p.freePassCount})` : ""}
