@@ -43,18 +43,9 @@ export class RoomManager {
   private socketToConnection = new Map<string, Connection>();
   private playerToSocket = new Map<string, string>();
   private disconnectTimers = new Map<string, NodeJS.Timeout>();
-  /** Per-room turn timer (only active once a game is in progress and the
-   * host has turned it on). Tracks which player it was set for so we only
-   * reschedule when the current turn actually changes. */
   private turnTimers = new Map<string, { timeout: NodeJS.Timeout; playerId: string }>();
-  /** Per-room "auto-skip if the current player is disconnected" timer —
-   * independent of the optional turn timer setting, this is a baseline
-   * robustness measure so a dropped connection never stalls the game
-   * forever. */
   private disconnectSkipTimers = new Map<string, NodeJS.Timeout>();
 
-  /** Set by index.ts so timers (which fire outside of any socket request)
-   * can still push the resulting room state to everyone. */
   onBroadcast?: (room: Room) => void;
 
   createRoom(nickname: string, socketId: string): { room: Room; player: Player } {
@@ -90,6 +81,49 @@ export class RoomManager {
     this.rooms.set(code, room);
     this.registerConnection(socketId, code, player.id);
     return { room, player };
+  }
+
+  returnToLobby(socketId: string): Room {
+    const { room } = this.requirePlayer(socketId);
+    if (room.status === "lobby") return room;
+    if (room.status !== "finished") {
+      throw new GameError("The game is still in progress.");
+    }
+
+    this.clearTurnTimer(room.code);
+    this.clearDisconnectSkip(room.code);
+
+    room.status = "lobby";
+    room.turnOrder = [];
+    room.currentTurnIndex = 0;
+    room.bountyPool = 100;
+    room.turnPhase = "rolling";
+    room.lastRoll = null;
+    room.log = [];
+    room.ownership = {};
+    room.houses = {};
+    room.mortgaged = {};
+    room.trades = [];
+    room.pendingPostPurchasePhase = null;
+    room.winnerId = null;
+    room.winnerTeamId = null;
+    room.turnDeadline = null;
+    room.animationWaypoint = undefined;
+
+    room.players.forEach((p) => {
+      p.ready = true;
+      p.money = 0;
+      p.position = 0;
+      p.inJail = false;
+      p.jailTurns = 0;
+      p.doublesCount = 0;
+      p.bankrupt = false;
+      p.prisonCount = 0;
+      p.freePassCount = 0;
+      p.onVacation = false;
+    });
+
+    return room;
   }
 
   joinRoom(codeInput: string, nickname: string, socketId: string): { room: Room; player: Player } {

@@ -120,6 +120,10 @@ export function registerSocketHandlers(io: Server, roomManager: RoomManager) {
       }
     });
 
+    socket.on("room:returnToLobby", (_payload: unknown, ack: Ack<Room>) => {
+      handle(() => roomManager.returnToLobby(socket.id), ack);
+    });
+
     socket.on("player:setReady", (payload: { ready: unknown }, ack: Ack<Room>) => {
       handle(() => roomManager.setReady(socket.id, Boolean(payload?.ready)), ack);
     });

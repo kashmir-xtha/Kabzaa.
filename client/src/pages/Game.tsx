@@ -27,6 +27,7 @@ export default function Game() {
     mortgageProperty,
     unmortgageProperty,
     forfeitGame,
+    returnToLobby,
     playWager,
     declareBankruptcy,
     skipWager,
@@ -221,7 +222,7 @@ export default function Game() {
 
   return (
     <div className="h-dvh w-screen overflow-hidden p-3 bg-ink text-parchment font-sans">
-      {gameOver && <GameOverBanner room={currentDisplayedRoom} />}
+      {gameOver && <GameOverBanner onReturnToLobby={returnToLobby} room={currentDisplayedRoom} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] xl:grid-cols-[300px_1fr_340px] h-full w-full gap-3 md:gap-4 min-h-0 overflow-hidden">
         {/* COLUMN 1 (LEFT): Brand + Player HUD + Chat */}
@@ -324,7 +325,7 @@ function netWorth(room: Room, player: Player): number {
   return total;
 }
 
-function GameOverBanner({ room }: { room: Room }) {
+function GameOverBanner({ room, onReturnToLobby }: { room: Room; onReturnToLobby: () => void }) {
   const winnerName =
     room.mode === "teams"
       ? room.teams.find((t) => t.id === room.winnerTeamId)?.name ?? "A team"
@@ -333,8 +334,14 @@ function GameOverBanner({ room }: { room: Room }) {
   const standings = [...room.players].sort((a, b) => netWorth(room, b) - netWorth(room, a));
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="border border-amber bg-ink-raised-2 p-6 w-full max-w-md shadow-2xl animate-fade-in">
+    <div
+      onClick={onReturnToLobby}
+      className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="border border-amber bg-ink-raised-2 p-6 w-full max-w-md shadow-2xl animate-fade-in cursor-default"
+      >
         <div className="text-center mb-5">
           <p className="text-xs text-amber font-semibold uppercase tracking-widest mb-1">Game over</p>
           <p className="font-display text-3xl text-parchment">{winnerName} wins!</p>
@@ -351,6 +358,12 @@ function GameOverBanner({ room }: { room: Room }) {
             </div>
           ))}
         </div>
+        <button
+          onClick={onReturnToLobby}
+          className="mt-5 w-full cursor-pointer bg-amber text-ink font-bold py-2.5 text-xs uppercase tracking-wider hover:opacity-90 transition-opacity shadow-md"
+        >
+          Return to Lobby
+        </button>
       </div>
     </div>
   );

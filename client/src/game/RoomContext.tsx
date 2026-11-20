@@ -44,6 +44,7 @@ interface RoomContextValue {
   unmortgageProperty: (tileIndex: number) => void;
   declareBankruptcy: () => void;
   forfeitGame: () => void;
+  returnToLobby: () => void;
   sendChatMessage: (text: string) => void;
   playWager: (amount: number) => void;
   skipWager: () => void;
@@ -181,6 +182,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     (partial: Partial<GameSettings>) => void fireAndReport("room:changeSettings", partial),
     [fireAndReport]
   );
+  const returnToLobby = useCallback(() => void fireAndReport("room:returnToLobby", {}), [fireAndReport]);
   const startGame = useCallback(() => void fireAndReport("room:start", {}), [fireAndReport]);
   const rollDice = useCallback(() => void fireAndReport("game:roll", {}), [fireAndReport]);
   const payBail = useCallback(() => void fireAndReport("game:payBail", {}), [fireAndReport]);
@@ -271,6 +273,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         unmortgageProperty,
         declareBankruptcy,
         forfeitGame,
+        returnToLobby,
         sendChatMessage,
         kickPlayer,
         playWager,
