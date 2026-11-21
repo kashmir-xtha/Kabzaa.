@@ -751,11 +751,20 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
     return () => clearInterval(id);
   }, [hasOfflineCountdown]);
 
+  const playerById = new Map(room.players.map((p) => [p.id, p]));
+  const orderedPlayers: Player[] =
+    room.turnOrder.length > 0
+      ? [
+          ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
+          ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
+        ]
+      : room.players;
+
   return (
     <div className="border border-ink-border bg-ink-raised p-3 shrink-0">
       <p className="text-xs font-semibold text-slate uppercase tracking-wider mb-2">Players</p>
       <div className="flex flex-col gap-1.5">
-        {room.players.map((p) => {
+        {orderedPlayers.map((p) => {
           const prisonVisits = p.prisonCount || 0;
           const isOffline = !p.bankrupt && !p.connected;
           const isDimmed = p.bankrupt || isOffline;
