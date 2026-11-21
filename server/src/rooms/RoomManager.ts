@@ -23,10 +23,8 @@ const MAX_PLAYERS_PER_TEAM = 3;
 // allowed to fully forget them (still counted against maxPlayers so they
 // can reconnect, but eligible for host migration immediately).
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000;
-// If it becomes a disconnected player's turn mid-game, how long to wait
-// before playing it out for them automatically (independent of the
-// optional, host-configurable turn timer).
-const DISCONNECT_TURN_SKIP_MS = 20 * 1000;
+const DISCONNECT_ELIMINATE_MS = 30 * 1000; // 1:30 secs to return before elimination
+const DISCONNECT_TURN_SKIP_MS = 20 * 1000; // if disconnect for some time, auto roll (should remove this maybe)
 
 interface Connection {
   roomCode: string;
@@ -43,6 +41,7 @@ export class RoomManager {
   private socketToConnection = new Map<string, Connection>();
   private playerToSocket = new Map<string, string>();
   private disconnectTimers = new Map<string, NodeJS.Timeout>();
+  private disconnectEliminationTimers = new Map<string, NodeJS.Timeout>();
   private turnTimers = new Map<string, { timeout: NodeJS.Timeout; playerId: string }>();
   private disconnectSkipTimers = new Map<string, NodeJS.Timeout>();
 
@@ -111,6 +110,8 @@ export class RoomManager {
     room.animationWaypoint = undefined;
 
     room.players.forEach((p) => {
+      this.clearDisconnectEliminationTimer(p.id);
+      p.disconnectDeadline = null;
       p.ready = true;
       p.money = 0;
       p.position = 0;
@@ -151,7 +152,9 @@ export class RoomManager {
     if (!player) throw new GameError("You're not part of that room anymore.");
 
     player.connected = true;
+    player.disconnectDeadline = null;
     this.clearDisconnectTimer(player.id);
+    this.clearDisconnectEliminationTimer(player.id);
     this.clearDisconnectSkip(room.code);
     this.registerConnection(socketId, code, player.id);
     return { room, player };
@@ -162,6 +165,8 @@ export class RoomManager {
     if (!conn) return { room: null, code: null };
     const room = this.rooms.get(conn.roomCode);
     this.forgetSocket(socketId);
+    this.clearDisconnectTimer(conn.playerId);
+    this.clearDisconnectEliminationTimer(conn.playerId);
     if (!room) return { room: null, code: null };
 
     if (room.status === "in_progress") {
@@ -204,7 +209,13 @@ export class RoomManager {
     if (!room) return { room: null, code: null, playerId: null };
 
     const player = room.players.find((p) => p.id === conn.playerId);
-    if (player) player.connected = false;
+    if (player) {
+      player.connected = false;
+      if (room.status === "in_progress" && !player.bankrupt) {
+        player.disconnectDeadline = Date.now() + DISCONNECT_ELIMINATE_MS;
+        this.scheduleDisconnectElimination(room.code, player.id);
+      }
+    }
 
     if (room.hostId === conn.playerId) {
       const nextHost = room.players.find((p) => p.connected && p.id !== conn.playerId);
@@ -366,7 +377,7 @@ export class RoomManager {
     const { room, player } = this.requirePlayer(socketId);
     this.requireInProgress(room);
     this.requireCurrentTurn(room, player);
-    if(room.turnPhase !== "rolling") throw new GameError("You've already rolled this turn.");
+    if (room.turnPhase !== "rolling") throw new GameError("You've already rolled this turn.");
     if (!player.inJail) throw new GameError("You are not in Holding.");
     if (!player.freePassCount || player.freePassCount <= 0) throw new GameError("You don't have any Free Passes.");
     useFreePassAndRoll(room);
@@ -657,6 +668,36 @@ export class RoomManager {
     if (timer) {
       clearTimeout(timer);
       this.disconnectSkipTimers.delete(code);
+    }
+  }
+
+  private scheduleDisconnectElimination(code: string, playerId: string) {
+    this.clearDisconnectEliminationTimer(playerId);
+    const timeout = setTimeout(() => {
+      this.disconnectEliminationTimers.delete(playerId);
+      const room = this.rooms.get(code);
+      if (!room || room.status !== "in_progress") return;
+      const player = room.players.find((p) => p.id === playerId);
+      if (!player || player.connected || player.bankrupt) return;
+
+      player.disconnectDeadline = null;
+      this.clearDisconnectSkip(code);
+      try {
+        declareBankruptcy(room, playerId);
+      } catch {
+        // Already eliminated or match concluded
+      }
+      this.scheduleTurnTimer(room);
+      this.onBroadcast?.(room);
+    }, DISCONNECT_ELIMINATE_MS);
+    this.disconnectEliminationTimers.set(playerId, timeout);
+  }
+
+  private clearDisconnectEliminationTimer(playerId: string) {
+    const timer = this.disconnectEliminationTimers.get(playerId);
+    if (timer) {
+      clearTimeout(timer);
+      this.disconnectEliminationTimers.delete(playerId);
     }
   }
 

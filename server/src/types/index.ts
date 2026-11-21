@@ -27,6 +27,7 @@ export interface Player {
   isHost: boolean;
   ready: boolean;
   connected: boolean;
+  disconnectDeadline?: number | null;
   teamId: TeamId | null;
   joinedAt: number;
   // Game state (meaningful once status !== "lobby")

@@ -729,8 +729,27 @@ function PlayerMoneyDisplay({ money }: { money: number }) {
   );
 }
 
+function formatCountdown(deadline: number, now: number): string {
+  const remainingSec = Math.max(0, Math.ceil((deadline - now) / 1000));
+  const mins = Math.floor(remainingSec / 60);
+  const secs = remainingSec % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: string; currentTurnId: string }) {
   const ownedCount = (pid: string) => Object.values(room.ownership).filter((id) => id === pid).length;
+  const [now, setNow] = useState(() => Date.now());
+
+  const hasOfflineCountdown = room.players.some(
+    (p) => !p.bankrupt && !p.connected && typeof p.disconnectDeadline === "number"
+  );
+
+  useEffect(() => {
+    if (!hasOfflineCountdown) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [hasOfflineCountdown]);
 
   return (
     <div className="border border-ink-border bg-ink-raised p-3 shrink-0">
@@ -744,9 +763,8 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
           return (
             <div
               key={p.id}
-              className={`flex items-center gap-2.5 px-2.5 py-1.5 border transition-colors ${
-                p.id === currentTurnId ? "border-amber bg-ink-raised-2" : "border-ink-border/50 bg-ink/40"
-              } ${isDimmed ? "opacity-45" : ""}`}
+              className={`flex items-center gap-2.5 px-2.5 py-1.5 border transition-colors ${p.id === currentTurnId ? "border-amber bg-ink-raised-2" : "border-ink-border/50 bg-ink/40"
+                } ${isDimmed ? "opacity-45" : ""}`}
             >
               <AvatarBadge id={p.avatar} size={30} />
               <div className="min-w-0 flex-1">
@@ -769,22 +787,32 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-slate font-mono">
-                  {p.bankrupt ? (
-                    <span className="text-signal">Bankrupt</span>
-                  ) : (
-                    <>
-                      <PlayerMoneyDisplay money={p.money} />
-                      {ownedCount(p.id) > 0 && <span>{ownedCount(p.id)} owned</span>}
-                      {isOffline && <span className="text-amber font-sans font-semibold">Offline</span>}
-                      {p.inJail && <span className="text-signal font-sans font-medium">Holding</span>}
-                      {p.onVacation && <span className="text-blue-400 font-sans font-medium">Vacation</span>}
-                      {p.freePassCount && p.freePassCount > 0 ? (
-                        <span className="text-amber font-sans font-semibold bg-amber/10 border border-amber/30 px-1 rounded" title="Prison escape pass">
-                          🎟️ {p.freePassCount > 1 ? `(${p.freePassCount})` : ""}
+                  {isOffline ? (
+                    <span className="text-amber font-sans font-semibold">
+                      Offline
+                      {typeof p.disconnectDeadline === "number" && (
+                        <span className="font-mono ml-1 text-[10px]" title="Auto Bankrupt">
+                          ({formatCountdown(p.disconnectDeadline, now)})
                         </span>
-                      ) : null}
-                    </>
-                  )}
+                      )}
+                    </span>
+                  ) :
+                    p.bankrupt ? (
+                      <span className="text-signal">Bankrupt</span>
+                    ) : (
+                      <>
+                        <PlayerMoneyDisplay money={p.money} />
+                        {ownedCount(p.id) > 0 && <span>{ownedCount(p.id)} owned</span>}
+                        {p.inJail && <span className="text-signal font-sans font-medium">Holding</span>}
+                        {p.onVacation && <span className="text-blue-400 font-sans font-medium">Vacation</span>}
+                        {p.freePassCount && p.freePassCount > 0 ? (
+                          <span className="text-amber font-sans font-semibold bg-amber/10 border border-amber/30 px-1 rounded" title="Prison escape pass">
+                            🎟️ {p.freePassCount > 1 ? `(${p.freePassCount})` : ""}
+                          </span>
+                        ) : null}
+                      </>
+                    )
+                  }
                 </div>
               </div>
             </div>

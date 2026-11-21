@@ -29,6 +29,7 @@ export interface Player {
   isHost: boolean;
   ready: boolean;
   connected: boolean;
+  disconnectDeadline?: number | null;
   teamId: TeamId | null;
   joinedAt: number;
   money: number;
