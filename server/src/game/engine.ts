@@ -654,27 +654,38 @@ export function isCurrentTurn(room: Room, playerId: string): boolean {
   return room.turnOrder[room.currentTurnIndex] === playerId;
 }
 
-/** Forces the given player's turn to completion on their behalf (used by
- * the turn timer and the disconnected-player auto-skip). Rolls if needed
- * (repeatedly, to burn through any bonus doubles rolls), auto-passes any
- * purchase decision, then ends the turn. Stops early if the player is no
- * longer the current player (e.g. they went bankrupt mid-roll) or the game
- * ended, since a fresh timer/skip will apply to whoever is current now. */
+/** Skips the given player's turn when the optional turn timer expires,
+ * without rolling dice or moving their token. Stops early if the player is
+ * no longer the current player or the game has already finished. */
 export function forceCompleteTurn(room: Room, playerId: string) {
-  let iterations = 0;
-  while (iterations < 10 && room.status !== "finished" && room.turnOrder[room.currentTurnIndex] === playerId) {
-    iterations++;
-    if (room.turnPhase === "rolling") {
-      performRoll(room);
-    } else if (room.turnPhase === "awaiting-purchase") {
-      passCurrentPurchase(room);
-    } else if (room.turnPhase === "rolled") {
-      endTurn(room);
-      return;
-    } else {
-      return;
-    }
+  if (room.status === "finished" || room.turnOrder[room.currentTurnIndex] !== playerId) {
+    return;
   }
+
+  const timedOutPlayer = room.players.find((p) => p.id === playerId);
+  if (!timedOutPlayer) return;
+
+  timedOutPlayer.doublesCount = 0;
+
+  let loops = 0;
+  while (loops < room.turnOrder.length) {
+    room.currentTurnIndex = (room.currentTurnIndex + 1) % room.turnOrder.length;
+    const nextPlayer = currentPlayer(room);
+    if (nextPlayer.onVacation) {
+      nextPlayer.onVacation = false; // Consume skip turn
+      addLog(room, `${nextPlayer.nickname} is resting on Vacation and skips their turn.`);
+      loops++;
+      continue;
+    }
+    break;
+  }
+
+  room.turnPhase = "rolling";
+  room.lastRoll = null;
+  room.pendingPostPurchasePhase = null;
+
+  const next = currentPlayer(room);
+  addLog(room, `${timedOutPlayer.nickname}'s turn timed out and was skipped. It's ${next.nickname}'s turn.`);
 }
 
 // --- Trading -----------------------------------------------------------
