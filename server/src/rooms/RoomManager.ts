@@ -23,8 +23,7 @@ const MAX_PLAYERS_PER_TEAM = 3;
 // allowed to fully forget them (still counted against maxPlayers so they
 // can reconnect, but eligible for host migration immediately).
 const DISCONNECT_GRACE_MS = 2 * 60 * 1000;
-const DISCONNECT_ELIMINATE_MS = 30 * 1000; // 1:30 secs to return before elimination
-const DISCONNECT_TURN_SKIP_MS = 20 * 1000; // if disconnect for some time, auto roll (should remove this maybe)
+const DISCONNECT_ELIMINATE_MS = 90 * 1000; // 1:30 to return before elimination
 
 interface Connection {
   roomCode: string;
@@ -43,7 +42,6 @@ export class RoomManager {
   private disconnectTimers = new Map<string, NodeJS.Timeout>();
   private disconnectEliminationTimers = new Map<string, NodeJS.Timeout>();
   private turnTimers = new Map<string, { timeout: NodeJS.Timeout; playerId: string }>();
-  private disconnectSkipTimers = new Map<string, NodeJS.Timeout>();
 
   onBroadcast?: (room: Room) => void;
 
@@ -90,7 +88,6 @@ export class RoomManager {
     }
 
     this.clearTurnTimer(room.code);
-    this.clearDisconnectSkip(room.code);
 
     room.status = "lobby";
     room.turnOrder = [];
@@ -155,7 +152,6 @@ export class RoomManager {
     player.disconnectDeadline = null;
     this.clearDisconnectTimer(player.id);
     this.clearDisconnectEliminationTimer(player.id);
-    this.clearDisconnectSkip(room.code);
     this.registerConnection(socketId, code, player.id);
     return { room, player };
   }
@@ -186,7 +182,6 @@ export class RoomManager {
     if (room.players.length === 0) {
       this.rooms.delete(room.code);
       this.clearTurnTimer(room.code);
-      this.clearDisconnectSkip(room.code);
       return { room: null, code: conn.roomCode };
     }
 
@@ -235,10 +230,6 @@ export class RoomManager {
       if (stillThere.players.length === 0) this.rooms.delete(conn.roomCode);
     }, DISCONNECT_GRACE_MS);
     this.disconnectTimers.set(conn.playerId, timer);
-
-    if (room.status === "in_progress" && room.turnOrder[room.currentTurnIndex] === conn.playerId) {
-      this.scheduleDisconnectSkip(room, conn.playerId);
-    }
 
     return { room, code: conn.roomCode, playerId: conn.playerId };
   }
@@ -559,7 +550,7 @@ export class RoomManager {
       doublesCount: 0,
       bankrupt: false,
       onVacation: false,
-      freePassCount: 0
+      freePassCount: 0,
     };
   }
 
@@ -654,23 +645,6 @@ export class RoomManager {
     this.onBroadcast?.(room);
   }
 
-  /** Independent of the optional turn timer: if the current player is
-   * disconnected, give them a short grace period before playing their
-   * turn out for them so the game never stalls indefinitely. */
-  private scheduleDisconnectSkip(room: Room, playerId: string) {
-    this.clearDisconnectSkip(room.code);
-    const timeout = setTimeout(() => this.handleDisconnectSkip(room.code, playerId), DISCONNECT_TURN_SKIP_MS);
-    this.disconnectSkipTimers.set(room.code, timeout);
-  }
-
-  private clearDisconnectSkip(code: string) {
-    const timer = this.disconnectSkipTimers.get(code);
-    if (timer) {
-      clearTimeout(timer);
-      this.disconnectSkipTimers.delete(code);
-    }
-  }
-
   private scheduleDisconnectElimination(code: string, playerId: string) {
     this.clearDisconnectEliminationTimer(playerId);
     const timeout = setTimeout(() => {
@@ -681,7 +655,6 @@ export class RoomManager {
       if (!player || player.connected || player.bankrupt) return;
 
       player.disconnectDeadline = null;
-      this.clearDisconnectSkip(code);
       try {
         declareBankruptcy(room, playerId);
       } catch {
@@ -699,23 +672,5 @@ export class RoomManager {
       clearTimeout(timer);
       this.disconnectEliminationTimers.delete(playerId);
     }
-  }
-
-  private handleDisconnectSkip(code: string, playerId: string) {
-    this.disconnectSkipTimers.delete(code);
-    const room = this.rooms.get(code);
-    if (!room || room.status !== "in_progress") return;
-    if (room.turnOrder[room.currentTurnIndex] !== playerId) return;
-    const player = room.players.find((p) => p.id === playerId);
-    if (!player || player.connected) return; // reconnected right at the boundary
-    forceCompleteTurn(room, playerId);
-    this.scheduleTurnTimer(room);
-    // If it's now another disconnected player's turn, chain another skip.
-    const nextId = room.turnOrder[room.currentTurnIndex];
-    const nextPlayer = room.players.find((p) => p.id === nextId);
-    if (nextPlayer && !nextPlayer.connected && room.status === "in_progress") {
-      this.scheduleDisconnectSkip(room, nextId);
-    }
-    this.onBroadcast?.(room);
   }
 }
