@@ -27,12 +27,14 @@ export default function Game() {
     mortgageProperty,
     unmortgageProperty,
     forfeitGame,
+    voteKick,
     returnToLobby,
     playWager,
     declareBankruptcy,
     skipWager,
   } = useRoom();
   const [confirmingForfeit, setConfirmingForfeit] = useState(false);
+  const [showVoteKickMenu, setShowVoteKickMenu] = useState(false);
 
   const [displayedRoom, setDisplayedRoom] = useState<Room | null>(room);
   const [rollKey, setRollKey] = useState(0);
@@ -220,6 +222,21 @@ export default function Game() {
   const isMyTurn = currentTurnId === playerId;
   const gameOver = currentDisplayedRoom.status === "finished";
 
+  const kickableTargets = currentDisplayedRoom.players.filter(
+    (p) => p.id !== playerId && !p.bankrupt && p.connected
+  );
+  const canVoteKick =
+    currentDisplayedRoom.status === "in_progress" &&
+    displayedMe.connected &&
+    currentDisplayedRoom.players.length >= 3 &&
+    kickableTargets.length > 0;
+  const activeVoteTarget = currentDisplayedRoom.voteKick
+    ? currentDisplayedRoom.players.find((p) => p.id === currentDisplayedRoom.voteKick?.targetId)
+    : null;
+  const hasVotedActive = currentDisplayedRoom.voteKick
+    ? currentDisplayedRoom.voteKick.voterIds.includes(playerId)
+    : false;
+
   return (
     <div className="h-dvh w-screen overflow-hidden p-3 bg-ink text-parchment font-sans">
       {gameOver && <GameOverBanner onReturnToLobby={returnToLobby} room={currentDisplayedRoom} />}
@@ -266,12 +283,26 @@ export default function Game() {
           </Board>
         </main>
 
-        {/* COLUMN 3 (RIGHT): Room info, Trades (40%), Properties (60%) */}
+        {/* COLUMN 3 (RIGHT): Vote Kick / Forfeit, Trades (40%), Properties (60%) */}
         <aside className="h-full min-h-0 flex flex-col gap-3 pr-1 overflow-hidden">
-          <div className="border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between">
-            <span className="text-xs font-mono text-slate bg-ink/60 px-2 py-1 rounded border border-ink-border">
-              Room {currentDisplayedRoom.code}
-            </span>
+          <div className="relative border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={!canVoteKick}
+              onClick={() => setShowVoteKickMenu((prev) => !prev)}
+              title={
+                currentDisplayedRoom.players.length < 3
+                  ? "Requires at least 3 players"
+                  : "Vote to kick an inactive player"
+              }
+              className="text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber hover:bg-amber/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Vote Kick
+              {currentDisplayedRoom.voteKick
+                ? ` (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
+                : ""}
+            </button>
+
             {!displayedMe.bankrupt && !gameOver && (
               confirmingForfeit ? (
                 <div className="flex items-center gap-2 text-xs bg-ink/60 border border-signal/40 px-2 py-0.5 rounded">
@@ -292,7 +323,62 @@ export default function Game() {
                 </button>
               )
             )}
+
+            {showVoteKickMenu && canVoteKick && (
+              <div className="absolute left-3 top-full mt-1.5 z-40 w-56 border border-ink-border bg-ink-raised-2 shadow-xl p-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate px-1.5 pb-1.5 border-b border-ink-border/60">
+                  Vote to kick
+                </p>
+                <div className="flex flex-col gap-1 mt-1.5">
+                  {kickableTargets.map((target) => {
+                    const isCurrentTarget = currentDisplayedRoom.voteKick?.targetId === target.id;
+                    const votes = isCurrentTarget ? currentDisplayedRoom.voteKick!.voterIds.length : 0;
+                    const needed = isCurrentTarget
+                      ? currentDisplayedRoom.voteKick!.requiredVotes
+                      : Math.max(
+                          1,
+                          currentDisplayedRoom.players.filter((p) => p.connected && p.id !== target.id).length
+                        );
+                    const alreadyVoted = isCurrentTarget && currentDisplayedRoom.voteKick!.voterIds.includes(playerId);
+
+                    return (
+                      <button
+                        key={target.id}
+                        type="button"
+                        disabled={alreadyVoted}
+                        onClick={() => {
+                          voteKick(target.id);
+                          setShowVoteKickMenu(false);
+                        }}
+                        className="flex items-center justify-between gap-2 px-2 py-1.5 text-left text-xs bg-ink/50 hover:bg-ink border border-ink-border/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        <span className="truncate text-parchment font-medium">{target.nickname}</span>
+                        <span className="font-mono text-[11px] text-amber shrink-0">
+                          {alreadyVoted ? `Voted ${votes}/${needed}` : `${votes}/${needed}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
+
+          {activeVoteTarget && currentDisplayedRoom.voteKick && !hasVotedActive && canVoteKick && (
+            <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-amber/10 border border-amber/30 rounded text-xs shrink-0">
+              <span className="text-parchment truncate">
+                Kick <strong className="text-amber">{activeVoteTarget.nickname}</strong> (
+                {currentDisplayedRoom.voteKick.voterIds.length}/{currentDisplayedRoom.voteKick.requiredVotes})
+              </span>
+              <button
+                type="button"
+                onClick={() => voteKick(activeVoteTarget.id)}
+                className="px-2 py-0.5 bg-amber text-ink font-semibold uppercase tracking-wider text-[10px] cursor-pointer hover:opacity-90 shrink-0"
+              >
+                Vote
+              </button>
+            </div>
+          )}
 
           <div className="h-[40%] min-h-0 flex flex-col overflow-hidden">
             <TradePanel room={currentDisplayedRoom} me={displayedMe} />
@@ -607,8 +693,6 @@ function CenterPanel({
 }
 
 function renderStyledLogMessage(message: string) {
-  // We can split or match keywords to apply custom styles
-  // For example, splitting by words or checking includes for color tagging
   const parts = message.split(/(\bmortgaged\b|\bTwist\b|\bTWIST\b|\bTreasure\b|\bTREASURE\b|\bHigh Stakes\b|\bPrison\b|\bVacation\b|\bdoubles\b|\bbankrupt\b|\bWAGER WIN\b|\bWAGER LOSS\b|\bIncome Tax\b|\bLuxury Toll\b)/g);
 
   return parts.map((part, index) => {
@@ -636,7 +720,7 @@ function renderStyledLogMessage(message: string) {
       case "bankrupt":
         return <span key={index} className="text-signal font-bold">{part}</span>;
       case "mortgaged":
-        return <span key={index} className="text-white font-bold">{part}</span>
+        return <span key={index} className="text-white font-bold">{part}</span>;
       default:
         return part;
     }

@@ -81,6 +81,14 @@ export interface ChatMessage {
   ts: number;
 }
 
+export interface VoteKickState {
+  targetId: string;
+  initiatorId: string;
+  voterIds: string[];
+  requiredVotes: number;
+  createdAt: number;
+}
+
 export interface Room {
   code: string;
   status: RoomStatus;
@@ -105,6 +113,7 @@ export interface Room {
    * a pending doubles bonus roll across the purchase prompt). */
   pendingPostPurchasePhase: TurnPhase | null;
   trades: TradeOffer[];
+  voteKick?: VoteKickState | null;
   chatMessages: ChatMessage[];
   mortgaged: Record<number, boolean>;
   winnerId: string | null;

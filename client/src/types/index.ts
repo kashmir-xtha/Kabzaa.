@@ -80,6 +80,14 @@ export interface ChatMessage {
   ts: number;
 }
 
+export interface VoteKickState {
+  targetId: string;
+  initiatorId: string;
+  voterIds: string[];
+  requiredVotes: number;
+  createdAt: number;
+}
+
 export interface Room {
   code: string;
   status: RoomStatus;
@@ -99,6 +107,7 @@ export interface Room {
   houses: Record<number, number>;
   pendingPostPurchasePhase: TurnPhase | null;
   trades: TradeOffer[];
+  voteKick?: VoteKickState | null;
   chatMessages: ChatMessage[];
   mortgaged: Record<number, boolean>;
   winnerId: string | null;

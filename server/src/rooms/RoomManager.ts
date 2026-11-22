@@ -11,7 +11,7 @@ import {
   type TradeSide,
 } from "../types/index.js";
 import { generateRoomCode } from "../utils/roomCode.js";
-import { endTurn, initializeGame, payBailAndRoll, useFreePassAndRoll, performRoll, buyCurrentTile, passCurrentPurchase, buildHouse, sellHouse, createTrade, resolveTrade, withdrawTrade, mortgageTile, unmortgageTile, declareBankruptcy, postChatMessage, forceCompleteTurn, playWager, skipWager } from "../game/engine.js";
+import { endTurn, initializeGame, payBailAndRoll, useFreePassAndRoll, performRoll, buyCurrentTile, passCurrentPurchase, buildHouse, sellHouse, createTrade, resolveTrade, withdrawTrade, mortgageTile, unmortgageTile, declareBankruptcy, postChatMessage, forceCompleteTurn, playWager, skipWager, voteKick } from "../game/engine.js";
 import { JAIL_BAIL } from "../game/board.js";
 import { GameError } from "../utils/errors.js";
 import { isValidAvatar, pickUnusedAvatar } from "../utils/avatars.js";
@@ -100,6 +100,7 @@ export class RoomManager {
     room.houses = {};
     room.mortgaged = {};
     room.trades = [];
+    room.voteKick = null;
     room.pendingPostPurchasePhase = null;
     room.winnerId = null;
     room.winnerTeamId = null;
@@ -209,6 +210,19 @@ export class RoomManager {
       if (room.status === "in_progress" && !player.bankrupt) {
         player.disconnectDeadline = Date.now() + DISCONNECT_ELIMINATE_MS;
         this.scheduleDisconnectElimination(room.code, player.id);
+      }
+
+      if (room.voteKick) {
+        if (room.voteKick.targetId === player.id) {
+          room.voteKick = null;
+        } else {
+          const eligibleVoterIds = room.players
+            .filter((p) => p.connected && p.id !== room.voteKick!.targetId)
+            .map((p) => p.id);
+          const eligibleSet = new Set(eligibleVoterIds);
+          room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
+          room.voteKick.requiredVotes = Math.max(1, eligibleVoterIds.length);
+        }
       }
     }
 
@@ -401,6 +415,42 @@ export class RoomManager {
 
     skipWager(room, player.id);
     this.scheduleTurnTimer(room);
+    return room;
+  }
+
+  castVoteKick(socketId: string, targetId: string): Room {
+    const { room, player: voter } = this.requirePlayer(socketId);
+    this.requireInProgress(room);
+
+    if (!voter.connected) {
+      throw new GameError("Offline players can't vote.");
+    }
+    if (room.players.length < 3) {
+      throw new GameError("Vote to kick requires at least 3 players in the room.");
+    }
+    if (voter.id === targetId) {
+      throw new GameError("You can't vote to kick yourself.");
+    }
+
+    const target = room.players.find((p) => p.id === targetId);
+    if (!target) {
+      throw new GameError("Target player not found.");
+    }
+    if (target.bankrupt) {
+      throw new GameError("That player is already eliminated.");
+    }
+    if (!target.connected) {
+      throw new GameError("That player is already offline.");
+    }
+
+    const kicked = voteKick(room, voter.id, targetId);
+    if (kicked) {
+      this.clearDisconnectTimer(target.id);
+      this.clearDisconnectEliminationTimer(target.id);
+      target.disconnectDeadline = null;
+      this.scheduleTurnTimer(room);
+    }
+
     return room;
   }
 

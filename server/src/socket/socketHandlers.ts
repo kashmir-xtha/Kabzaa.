@@ -120,6 +120,13 @@ export function registerSocketHandlers(io: Server, roomManager: RoomManager) {
       }
     });
 
+    socket.on("game:voteKick", (payload: { targetId: unknown }, ack: Ack<Room>) => {
+      handle(() => {
+        if (typeof payload?.targetId !== "string") throw new GameError("Missing target player id.");
+        return roomManager.castVoteKick(socket.id, payload.targetId);
+      }, ack);
+    });
+
     socket.on("room:returnToLobby", (_payload: unknown, ack: Ack<Room>) => {
       handle(() => roomManager.returnToLobby(socket.id), ack);
     });

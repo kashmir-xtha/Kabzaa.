@@ -407,6 +407,7 @@ export function initializeGame(room: Room) {
   room.houses = {};
   room.mortgaged = {};
   room.trades = [];
+  room.voteKick = null;
   room.pendingPostPurchasePhase = null;
   room.winnerId = null;
   room.winnerTeamId = null;
@@ -514,6 +515,52 @@ export function skipWager(room: Room, playerId: string) {
   addLog(room, `${player.nickname} chose not to wager.`);
   room.turnPhase = room.pendingPostPurchasePhase ?? "rolled";
   room.pendingPostPurchasePhase = null;
+}
+
+export function voteKick(room: Room, voterId: string, targetId: string): boolean {
+  const voter = room.players.find((p) => p.id === voterId);
+  const target = room.players.find((p) => p.id === targetId);
+  if (!voter || !target) throw new GameError("Player not found.");
+
+  // Eligible voters: all currently connected players except the target
+  // (includes bankrupt/spectating connected players, excludes offline players).
+  const eligibleVoterIds = room.players
+    .filter((p) => p.connected && p.id !== targetId)
+    .map((p) => p.id);
+
+  const requiredVotes = Math.max(1, eligibleVoterIds.length);
+
+  if (!room.voteKick || room.voteKick.targetId !== targetId) {
+    room.voteKick = {
+      targetId,
+      initiatorId: voter.id,
+      voterIds: [voter.id],
+      requiredVotes,
+      createdAt: Date.now(),
+    };
+    addLog(room, `${voter.nickname} started a vote to kick ${target.nickname} (1/${requiredVotes}).`);
+  } else {
+    room.voteKick.requiredVotes = requiredVotes;
+    const eligibleSet = new Set(eligibleVoterIds);
+    room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
+
+    if (!room.voteKick.voterIds.includes(voter.id)) {
+      room.voteKick.voterIds.push(voter.id);
+      addLog(
+        room,
+        `${voter.nickname} voted to kick ${target.nickname} (${room.voteKick.voterIds.length}/${requiredVotes}).`
+      );
+    }
+  }
+
+  if (room.voteKick.voterIds.length >= requiredVotes) {
+    room.voteKick = null;
+    addLog(room, `Vote passed — ${target.nickname} was kicked from the match.`);
+    declareBankruptcy(room, target.id);
+    return true;
+  }
+
+  return false;
 }
 
 export function payBailAndRoll(room: Room) {

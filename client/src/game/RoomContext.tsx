@@ -43,6 +43,7 @@ interface RoomContextValue {
   mortgageProperty: (tileIndex: number) => void;
   unmortgageProperty: (tileIndex: number) => void;
   declareBankruptcy: () => void;
+  voteKick: (targetId: string) => void;
   forfeitGame: () => void;
   returnToLobby: () => void;
   sendChatMessage: (text: string) => void;
@@ -178,6 +179,10 @@ export function RoomProvider({ children }: { children: ReactNode }) {
   const selectTeam = useCallback((teamId: TeamId) => void fireAndReport("player:selectTeam", { teamId }), [fireAndReport]);
   const selectAvatar = useCallback((avatar: string) => void fireAndReport("player:selectAvatar", { avatar }), [fireAndReport]);
   const kickPlayer = useCallback((targetId: string) => void fireAndReport("room:kick", { targetId }), [fireAndReport]);
+  const voteKick = useCallback(
+  (targetId: string) => void fireAndReport("game:voteKick", { targetId }),
+  [fireAndReport]
+);
   const changeSettings = useCallback(
     (partial: Partial<GameSettings>) => void fireAndReport("room:changeSettings", partial),
     [fireAndReport]
@@ -276,6 +281,7 @@ export function RoomProvider({ children }: { children: ReactNode }) {
         returnToLobby,
         sendChatMessage,
         kickPlayer,
+        voteKick,
         playWager,
         skipWager
       }}
