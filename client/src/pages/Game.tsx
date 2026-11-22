@@ -33,6 +33,7 @@ export default function Game() {
     declareBankruptcy,
     skipWager,
   } = useRoom();
+  const { push } = useToast();
   const [confirmingForfeit, setConfirmingForfeit] = useState(false);
   const [showVoteKickMenu, setShowVoteKickMenu] = useState(false);
 
@@ -292,16 +293,23 @@ export default function Game() {
           <div className="relative border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between gap-2">
             <button
               type="button"
-              disabled={!canVoteKick}
-              onClick={() => setShowVoteKickMenu((prev) => !prev)}
-              title={
-                displayedMe.bankrupt
-                  ? "Eliminated players cannot vote"
-                  : activeOnlinePlayersCount < 3
-                    ? "Requires at least 3 active players"
-                    : "Vote to kick an inactive player"
-              }
-              className="text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber hover:bg-amber/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              onClick={() => {
+                if (displayedMe.bankrupt) {
+                  push("Eliminated players cannot vote.", "error");
+                  return;
+                }
+                if (activeOnlinePlayersCount < 3) {
+                  push("Requires at least 3 active players.", "error");
+                  return;
+                }
+                if (kickableTargets.length === 0) {
+                  push("No eligible players to vote kick.", "error");
+                  return;
+                }
+                setShowVoteKickMenu((prev) => !prev);
+              }}
+              className={`text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber transition-colors cursor-pointer ${!canVoteKick ? "opacity-40" : "hover:bg-amber/10"
+                }`}
             >
               Vote Kick
               {currentDisplayedRoom.voteKick
@@ -372,21 +380,25 @@ export default function Game() {
             )}
           </div>
 
-          {activeVoteTarget && currentDisplayedRoom.voteKick && !hasVotedActive && canVoteKick && (
-            <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-amber/10 border border-amber/30 rounded text-xs shrink-0">
-              <span className="text-parchment truncate">
-                Kick <strong className="text-amber">{activeVoteTarget.nickname}</strong> (
-                {currentDisplayedRoom.voteKick.voterIds.length}/{currentDisplayedRoom.voteKick.requiredVotes})
-              </span>
-              <button
-                type="button"
-                onClick={() => voteKick(activeVoteTarget.id)}
-                className="px-2 py-0.5 bg-amber text-ink font-semibold uppercase tracking-wider text-[10px] cursor-pointer hover:opacity-90 shrink-0"
-              >
-                Vote
-              </button>
-            </div>
-          )}
+          {activeVoteTarget &&
+            activeVoteTarget.id !== playerId &&
+            currentDisplayedRoom.voteKick &&
+            !hasVotedActive &&
+            canVoteKick && (
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-amber/10 border border-amber/30 rounded text-xs shrink-0">
+                <span className="text-parchment truncate">
+                  Kick <strong className="text-amber">{activeVoteTarget.nickname}</strong> (
+                  {currentDisplayedRoom.voteKick.voterIds.length}/{currentDisplayedRoom.voteKick.requiredVotes})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => voteKick(activeVoteTarget.id)}
+                  className="px-2 py-0.5 bg-amber text-ink font-semibold uppercase tracking-wider text-[10px] cursor-pointer hover:opacity-90 shrink-0"
+                >
+                  Vote
+                </button>
+              </div>
+            )}
 
           <div className="h-[40%] min-h-0 flex flex-col overflow-hidden">
             <TradePanel room={currentDisplayedRoom} me={displayedMe} />
@@ -701,7 +713,7 @@ function CenterPanel({
 }
 
 function renderStyledLogMessage(message: string) {
-  const parts = message.split(/(\bmortgaged\b|\bTwist\b|\bTWIST\b|\bTreasure\b|\bTREASURE\b|\bHigh Stakes\b|\bPrison\b|\bVacation\b|\bdoubles\b|\bbankrupt\b|\bWAGER WIN\b|\bWAGER LOSS\b|\bIncome Tax\b|\bLuxury Toll\b)/g);
+  const parts = message.split(/(\bkick\b|\bmortgaged\b|\bTwist\b|\bTWIST\b|\bTreasure\b|\bTREASURE\b|\bHigh Stakes\b|\bPrison\b|\bVacation\b|\bdoubles\b|\bbankrupt\b|\bWAGER WIN\b|\bWAGER LOSS\b|\bIncome Tax\b|\bLuxury Toll\b)/g);
 
   return parts.map((part, index) => {
     switch (part) {
@@ -716,6 +728,7 @@ function renderStyledLogMessage(message: string) {
       case "WAGER LOSS":
       case "Income Tax":
       case "Luxury Toll":
+      case "kick":
         return <span key={index} className="text-red-600 font-semibold">{part}</span>;
       case "High Stakes":
         return <span key={index} className="text-purple-300 font-semibold">{part}</span>;
@@ -847,9 +860,9 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
   const orderedPlayers: Player[] =
     room.turnOrder.length > 0
       ? [
-        ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
-        ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
-      ]
+          ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
+          ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
+        ]
       : room.players;
 
   return (
@@ -858,7 +871,7 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
       <div className="flex flex-col gap-1.5">
         {orderedPlayers.map((p) => {
           const prisonVisits = p.prisonCount || 0;
-          const isOffline = !p.bankrupt && !p.connected;
+          const isOffline = !p.connected;
           const isDimmed = p.bankrupt || isOffline;
 
           return (
@@ -891,29 +904,27 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
                   {isOffline ? (
                     <span className="text-amber font-sans font-semibold">
                       Offline
-                      {typeof p.disconnectDeadline === "number" && (
+                      {!p.bankrupt && typeof p.disconnectDeadline === "number" && (
                         <span className="font-mono ml-1 text-[10px]" title="Auto Bankrupt">
                           ({formatCountdown(p.disconnectDeadline, now)})
                         </span>
                       )}
                     </span>
-                  ) :
-                    p.bankrupt ? (
-                      <span className="text-signal">Bankrupt</span>
-                    ) : (
-                      <>
-                        <PlayerMoneyDisplay money={p.money} />
-                        {ownedCount(p.id) > 0 && <span>{ownedCount(p.id)} owned</span>}
-                        {p.inJail && <span className="text-signal font-sans font-medium">Holding</span>}
-                        {p.onVacation && <span className="text-blue-400 font-sans font-medium">Vacation</span>}
-                        {p.freePassCount && p.freePassCount > 0 ? (
-                          <span className="text-amber font-sans font-semibold bg-amber/10 border border-amber/30 px-1 rounded" title="Prison escape pass">
-                            🎟️ {p.freePassCount > 1 ? `(${p.freePassCount})` : ""}
-                          </span>
-                        ) : null}
-                      </>
-                    )
-                  }
+                  ) : p.bankrupt ? (
+                    <span className="text-signal">Bankrupt</span>
+                  ) : (
+                    <>
+                      <PlayerMoneyDisplay money={p.money} />
+                      {ownedCount(p.id) > 0 && <span>{ownedCount(p.id)} owned</span>}
+                      {p.inJail && <span className="text-signal font-sans font-medium">Holding</span>}
+                      {p.onVacation && <span className="text-blue-400 font-sans font-medium">Vacation</span>}
+                      {p.freePassCount && p.freePassCount > 0 ? (
+                        <span className="text-amber font-sans font-semibold bg-amber/10 border border-amber/30 px-1 rounded" title="Prison escape pass">
+                          🎟️ {p.freePassCount > 1 ? `(${p.freePassCount})` : ""}
+                        </span>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
