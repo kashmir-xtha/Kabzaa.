@@ -222,14 +222,17 @@ export default function Game() {
   const isMyTurn = currentTurnId === playerId;
   const gameOver = currentDisplayedRoom.status === "finished";
 
-  const connectedPlayersCount = currentDisplayedRoom.players.filter((p) => p.connected).length;
+  const activeOnlinePlayersCount = currentDisplayedRoom.players.filter(
+    (p) => p.connected && !p.bankrupt
+  ).length;
   const kickableTargets = currentDisplayedRoom.players.filter(
     (p) => p.id !== playerId && !p.bankrupt && p.connected
   );
   const canVoteKick =
     currentDisplayedRoom.status === "in_progress" &&
     displayedMe.connected &&
-    connectedPlayersCount >= 3 &&
+    !displayedMe.bankrupt &&
+    activeOnlinePlayersCount >= 3 &&
     kickableTargets.length > 0;
   const activeVoteTarget = currentDisplayedRoom.voteKick
     ? currentDisplayedRoom.players.find((p) => p.id === currentDisplayedRoom.voteKick?.targetId)
@@ -292,9 +295,11 @@ export default function Game() {
               disabled={!canVoteKick}
               onClick={() => setShowVoteKickMenu((prev) => !prev)}
               title={
-                connectedPlayersCount < 3
-                  ? "Requires at least 3 online players"
-                  : "Vote to kick an inactive player"
+                displayedMe.bankrupt
+                  ? "Eliminated players cannot vote"
+                  : activeOnlinePlayersCount < 3
+                    ? "Requires at least 3 active players"
+                    : "Vote to kick an inactive player"
               }
               className="text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber hover:bg-amber/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -337,9 +342,11 @@ export default function Game() {
                     const needed = isCurrentTarget
                       ? currentDisplayedRoom.voteKick!.requiredVotes
                       : Math.max(
-                          1,
-                          currentDisplayedRoom.players.filter((p) => p.connected && p.id !== target.id).length
-                        );
+                        2,
+                        currentDisplayedRoom.players.filter(
+                          (p) => p.connected && !p.bankrupt && p.id !== target.id
+                        ).length
+                      );
                     const alreadyVoted = isCurrentTarget && currentDisplayedRoom.voteKick!.voterIds.includes(playerId);
 
                     return (
@@ -840,9 +847,9 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
   const orderedPlayers: Player[] =
     room.turnOrder.length > 0
       ? [
-          ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
-          ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
-        ]
+        ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
+        ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
+      ]
       : room.players;
 
   return (

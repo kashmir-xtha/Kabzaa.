@@ -522,13 +522,12 @@ export function voteKick(room: Room, voterId: string, targetId: string): boolean
   const target = room.players.find((p) => p.id === targetId);
   if (!voter || !target) throw new GameError("Player not found.");
 
-  // Eligible voters: all currently connected players except the target
-  // (includes bankrupt/spectating connected players, excludes offline players).
+  // Eligible voters: all active (connected and non-bankrupt) players except the target.
   const eligibleVoterIds = room.players
-    .filter((p) => p.connected && p.id !== targetId)
+    .filter((p) => p.connected && !p.bankrupt && p.id !== targetId)
     .map((p) => p.id);
 
-  const requiredVotes = Math.max(1, eligibleVoterIds.length);
+  const requiredVotes = Math.max(2, eligibleVoterIds.length);
 
   if (!room.voteKick || room.voteKick.targetId !== targetId) {
     room.voteKick = {
@@ -562,7 +561,6 @@ export function voteKick(room: Room, voterId: string, targetId: string): boolean
 
   return false;
 }
-
 export function payBailAndRoll(room: Room) {
   const player = currentPlayer(room);
   const currentBail = (player.prisonCount || 1) * JAIL_BAIL; // Scaled bail calculation
@@ -921,12 +919,30 @@ function checkWinCondition(room: Room) {
   }
 }
 
+export function clearVoteKick(room: Room) {
+  if (!room.voteKick) return;
+  room.voteKick = null;
+  addLog(room, "Vote to kick fell through.");
+}
+
 function executeBankruptcy(room: Room, player: Player, creditorId: string | null) {
   player.bankrupt = true;
   addLog(room, `${player.nickname} went bankrupt!`);
 
   const ownedTiles = BOARD.filter((t) => room.ownership[t.index] === player.id).map((t) => t.index);
   const creditor = creditorId ? room.players.find((p) => p.id === creditorId && !p.bankrupt) : undefined;
+
+  if (room.voteKick) {
+    const activeOnline = room.players.filter((p) => p.connected && !p.bankrupt);
+    if (room.voteKick.targetId === player.id || activeOnline.length < 3) {
+      clearVoteKick(room);
+    } else {
+      const eligibleIds = activeOnline.filter((p) => p.id !== room.voteKick!.targetId).map((p) => p.id);
+      const eligibleSet = new Set(eligibleIds);
+      room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
+      room.voteKick.requiredVotes = Math.max(2, eligibleIds.length);
+    }
+  }
 
   if (creditor) {
     ownedTiles.forEach((i) => {

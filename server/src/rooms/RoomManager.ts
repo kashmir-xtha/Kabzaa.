@@ -11,7 +11,7 @@ import {
   type TradeSide,
 } from "../types/index.js";
 import { generateRoomCode } from "../utils/roomCode.js";
-import { endTurn, initializeGame, payBailAndRoll, useFreePassAndRoll, performRoll, buyCurrentTile, passCurrentPurchase, buildHouse, sellHouse, createTrade, resolveTrade, withdrawTrade, mortgageTile, unmortgageTile, declareBankruptcy, postChatMessage, forceCompleteTurn, playWager, skipWager, voteKick } from "../game/engine.js";
+import { endTurn, initializeGame, payBailAndRoll, useFreePassAndRoll, performRoll, buyCurrentTile, passCurrentPurchase, buildHouse, sellHouse, createTrade, resolveTrade, withdrawTrade, mortgageTile, unmortgageTile, declareBankruptcy, postChatMessage, forceCompleteTurn, playWager, skipWager, voteKick, clearVoteKick } from "../game/engine.js";
 import { JAIL_BAIL } from "../game/board.js";
 import { GameError } from "../utils/errors.js";
 import { isValidAvatar, pickUnusedAvatar } from "../utils/avatars.js";
@@ -213,11 +213,11 @@ export class RoomManager {
       }
 
       if (room.voteKick) {
-        const connectedPlayers = room.players.filter((p) => p.connected);
-        if (room.voteKick.targetId === player.id || connectedPlayers.length < 3) {
-          room.voteKick = null;
+        const activeOnline = room.players.filter((p) => p.connected && !p.bankrupt);
+        if (room.voteKick.targetId === player.id || activeOnline.length < 3) {
+          clearVoteKick(room);
         } else {
-          const eligibleVoterIds = connectedPlayers
+          const eligibleVoterIds = activeOnline
             .filter((p) => p.id !== room.voteKick!.targetId)
             .map((p) => p.id);
           const eligibleSet = new Set(eligibleVoterIds);
@@ -426,9 +426,12 @@ export class RoomManager {
     if (!voter.connected) {
       throw new GameError("Offline players can't vote.");
     }
-    const connectedCount = room.players.filter((p) => p.connected).length;
-    if (connectedCount < 3) {
-      throw new GameError("Vote to kick requires at least 3 connected players.");
+    if (voter.bankrupt) {
+      throw new GameError("Eliminated players can't vote.");
+    }
+    const activeOnlineCount = room.players.filter((p) => p.connected && !p.bankrupt).length;
+    if (activeOnlineCount < 3) {
+      throw new GameError("Vote to kick requires at least 3 active players.");
     }
     if (voter.id === targetId) {
       throw new GameError("You can't vote to kick yourself.");
