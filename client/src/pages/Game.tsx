@@ -222,13 +222,14 @@ export default function Game() {
   const isMyTurn = currentTurnId === playerId;
   const gameOver = currentDisplayedRoom.status === "finished";
 
+  const connectedPlayersCount = currentDisplayedRoom.players.filter((p) => p.connected).length;
   const kickableTargets = currentDisplayedRoom.players.filter(
     (p) => p.id !== playerId && !p.bankrupt && p.connected
   );
   const canVoteKick =
     currentDisplayedRoom.status === "in_progress" &&
     displayedMe.connected &&
-    currentDisplayedRoom.players.length >= 3 &&
+    connectedPlayersCount >= 3 &&
     kickableTargets.length > 0;
   const activeVoteTarget = currentDisplayedRoom.voteKick
     ? currentDisplayedRoom.players.find((p) => p.id === currentDisplayedRoom.voteKick?.targetId)
@@ -291,8 +292,8 @@ export default function Game() {
               disabled={!canVoteKick}
               onClick={() => setShowVoteKickMenu((prev) => !prev)}
               title={
-                currentDisplayedRoom.players.length < 3
-                  ? "Requires at least 3 players"
+                connectedPlayersCount < 3
+                  ? "Requires at least 3 online players"
                   : "Vote to kick an inactive player"
               }
               className="text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber hover:bg-amber/10 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"

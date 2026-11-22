@@ -213,15 +213,16 @@ export class RoomManager {
       }
 
       if (room.voteKick) {
-        if (room.voteKick.targetId === player.id) {
+        const connectedPlayers = room.players.filter((p) => p.connected);
+        if (room.voteKick.targetId === player.id || connectedPlayers.length < 3) {
           room.voteKick = null;
         } else {
-          const eligibleVoterIds = room.players
-            .filter((p) => p.connected && p.id !== room.voteKick!.targetId)
+          const eligibleVoterIds = connectedPlayers
+            .filter((p) => p.id !== room.voteKick!.targetId)
             .map((p) => p.id);
           const eligibleSet = new Set(eligibleVoterIds);
           room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
-          room.voteKick.requiredVotes = Math.max(1, eligibleVoterIds.length);
+          room.voteKick.requiredVotes = Math.max(2, eligibleVoterIds.length);
         }
       }
     }
@@ -425,8 +426,9 @@ export class RoomManager {
     if (!voter.connected) {
       throw new GameError("Offline players can't vote.");
     }
-    if (room.players.length < 3) {
-      throw new GameError("Vote to kick requires at least 3 players in the room.");
+    const connectedCount = room.players.filter((p) => p.connected).length;
+    if (connectedCount < 3) {
+      throw new GameError("Vote to kick requires at least 3 connected players.");
     }
     if (voter.id === targetId) {
       throw new GameError("You can't vote to kick yourself.");
