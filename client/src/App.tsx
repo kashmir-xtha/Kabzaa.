@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ToastProvider } from "./components/Toast";
+import ScreenSizeGuard from "./components/ScreenSizeGuard";
 import { RoomProvider, useRoom } from "./game/RoomContext";
 import Home from "./pages/Home";
 import Lobby from "./pages/Lobby";
@@ -32,35 +33,37 @@ export default function App() {
   return (
     <ToastProvider>
       <RoomProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <Gate path="/">
-                  <Home />
-                </Gate>
-              }
-            />
-            <Route
-              path="/lobby"
-              element={
-                <Gate path="/lobby">
-                  <Lobby />
-                </Gate>
-              }
-            />
-            <Route
-              path="/game"
-              element={
-                <Gate path="/game">
-                  <Game />
-                </Gate>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
+        <ScreenSizeGuard>
+          <BrowserRouter>
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <Gate path="/">
+                    <Home />
+                  </Gate>
+                }
+              />
+              <Route
+                path="/lobby"
+                element={
+                  <Gate path="/lobby">
+                    <Lobby />
+                  </Gate>
+                }
+              />
+              <Route
+                path="/game"
+                element={
+                  <Gate path="/game">
+                    <Game />
+                  </Gate>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </ScreenSizeGuard>
       </RoomProvider>
     </ToastProvider>
   );

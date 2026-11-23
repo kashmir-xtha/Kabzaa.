@@ -36,6 +36,7 @@ export default function Game() {
   const { push } = useToast();
   const [confirmingForfeit, setConfirmingForfeit] = useState(false);
   const [showVoteKickMenu, setShowVoteKickMenu] = useState(false);
+  const voteKickContainerRef = useRef<HTMLDivElement>(null);
 
   const [displayedRoom, setDisplayedRoom] = useState<Room | null>(room);
   const [rollKey, setRollKey] = useState(0);
@@ -43,6 +44,19 @@ export default function Game() {
   const prevRollSignatureRef = useRef<string | null>(null);
   const pendingRoomRef = useRef<Room | null>(room);
   const animationStateRef = useRef<"idle" | "rolling" | "walking">("idle");
+
+  useEffect(() => {
+    if (!showVoteKickMenu) return;
+
+    function handleOutsideClick(e: MouseEvent) {
+      if (voteKickContainerRef.current && !voteKickContainerRef.current.contains(e.target as Node)) {
+        setShowVoteKickMenu(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [showVoteKickMenu]);
 
   useEffect(() => {
     if (!room) return;
@@ -238,9 +252,6 @@ export default function Game() {
   const activeVoteTarget = currentDisplayedRoom.voteKick
     ? currentDisplayedRoom.players.find((p) => p.id === currentDisplayedRoom.voteKick?.targetId)
     : null;
-  const hasVotedActive = currentDisplayedRoom.voteKick
-    ? currentDisplayedRoom.voteKick.voterIds.includes(playerId)
-    : false;
 
   return (
     <div className="h-dvh w-screen overflow-hidden p-3 bg-ink text-parchment font-sans">
@@ -290,115 +301,94 @@ export default function Game() {
 
         {/* COLUMN 3 (RIGHT): Vote Kick / Forfeit, Trades (40%), Properties (60%) */}
         <aside className="h-full min-h-0 flex flex-col gap-3 pr-1 overflow-hidden">
-          <div className="relative border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (displayedMe.bankrupt) {
-                  push("Eliminated players cannot vote.", "error");
-                  return;
-                }
-                if (activeOnlinePlayersCount < 3) {
-                  push("Requires at least 3 active players.", "error");
-                  return;
-                }
-                if (kickableTargets.length === 0) {
-                  push("No eligible players to vote kick.", "error");
-                  return;
-                }
-                setShowVoteKickMenu((prev) => !prev);
-              }}
-              className={`text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber transition-colors cursor-pointer ${!canVoteKick ? "opacity-40" : "hover:bg-amber/10"
+          <div
+            ref={voteKickContainerRef}
+            className="relative border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between gap-2 min-h-12.5"
+          >
+            <div className="relative z-20 flex items-center gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (displayedMe.bankrupt) {
+                    push("Eliminated players cannot vote.", "error");
+                    return;
+                  }
+                  if (activeOnlinePlayersCount < 3) {
+                    push("Requires at least 3 active players.", "error");
+                    return;
+                  }
+                  if (kickableTargets.length === 0) {
+                    push("No eligible players to vote kick.", "error");
+                    return;
+                  }
+                  setShowVoteKickMenu((prev) => !prev);
+                }}
+                className={`text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber transition-colors cursor-pointer shrink-0 truncate max-w-44 ${
+                  !canVoteKick ? "opacity-40" : "hover:bg-amber/10"
                 }`}
-            >
-              Vote Kick
-              {currentDisplayedRoom.voteKick
-                ? ` (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
-                : ""}
-            </button>
+              >
+                {activeVoteTarget && activeVoteTarget.id !== playerId && currentDisplayedRoom.voteKick
+                  ? `Vote Kick ${activeVoteTarget.nickname} (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
+                  : currentDisplayedRoom.voteKick
+                    ? `Vote Kick (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
+                    : "Vote Kick"}
+              </button>
+
+              <div
+                className={`flex items-center gap-1 bg-ink-raised transition-all duration-200 origin-left ${
+                  showVoteKickMenu && canVoteKick
+                    ? "opacity-100 translate-x-0 scale-100 pointer-events-auto"
+                    : "opacity-0 -translate-x-2 scale-95 pointer-events-none"
+                }`}
+              >
+                {kickableTargets.map((target) => {
+                  const isCurrentTarget = currentDisplayedRoom.voteKick?.targetId === target.id;
+                  const alreadyVoted = isCurrentTarget && currentDisplayedRoom.voteKick!.voterIds.includes(playerId);
+
+                  return (
+                    <button
+                      key={target.id}
+                      type="button"
+                      disabled={alreadyVoted}
+                      onClick={() => {
+                        voteKick(target.id);
+                        setShowVoteKickMenu(false);
+                      }}
+                      className={`transition-transform cursor-pointer shrink-0 ${
+                        alreadyVoted
+                          ? "opacity-35 cursor-not-allowed"
+                          : "hover:scale-110"
+                      }`}
+                    >
+                      <AvatarBadge id={target.avatar} size={22} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {!displayedMe.bankrupt && !gameOver && (
-              confirmingForfeit ? (
-                <div className="flex items-center gap-2 text-xs bg-ink/60 border border-signal/40 px-2 py-0.5 rounded">
-                  <span className="text-slate">Give up?</span>
-                  <button onClick={forfeitGame} className="cursor-pointer text-signal font-semibold hover:underline">
-                    Yes
+              <div className="relative z-10 shrink-0">
+                {confirmingForfeit ? (
+                  <div className="flex items-center gap-2 text-xs bg-ink/60 border border-signal/40 px-2 py-0.5 rounded">
+                    <button onClick={forfeitGame} className="cursor-pointer text-signal font-semibold hover:underline">
+                      Yes
+                    </button>
+                    <button onClick={() => setConfirmingForfeit(false)} className="cursor-pointer text-slate hover:text-parchment">
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setConfirmingForfeit(true)}
+                    className="cursor-pointer text-xs text-slate hover:text-signal transition-colors px-1 font-medium"
+                  >
+                    Forfeit
                   </button>
-                  <button onClick={() => setConfirmingForfeit(false)} className="cursor-pointer text-slate hover:text-parchment">
-                    No
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setConfirmingForfeit(true)}
-                  className="cursor-pointer text-xs text-slate hover:text-signal transition-colors px-1 font-medium"
-                >
-                  Forfeit
-                </button>
-              )
-            )}
-
-            {showVoteKickMenu && canVoteKick && (
-              <div className="absolute left-3 top-full mt-1.5 z-40 w-56 border border-ink-border bg-ink-raised-2 shadow-xl p-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate px-1.5 pb-1.5 border-b border-ink-border/60">
-                  Vote to kick
-                </p>
-                <div className="flex flex-col gap-1 mt-1.5">
-                  {kickableTargets.map((target) => {
-                    const isCurrentTarget = currentDisplayedRoom.voteKick?.targetId === target.id;
-                    const votes = isCurrentTarget ? currentDisplayedRoom.voteKick!.voterIds.length : 0;
-                    const needed = isCurrentTarget
-                      ? currentDisplayedRoom.voteKick!.requiredVotes
-                      : Math.max(
-                        2,
-                        currentDisplayedRoom.players.filter(
-                          (p) => p.connected && !p.bankrupt && p.id !== target.id
-                        ).length
-                      );
-                    const alreadyVoted = isCurrentTarget && currentDisplayedRoom.voteKick!.voterIds.includes(playerId);
-
-                    return (
-                      <button
-                        key={target.id}
-                        type="button"
-                        disabled={alreadyVoted}
-                        onClick={() => {
-                          voteKick(target.id);
-                          setShowVoteKickMenu(false);
-                        }}
-                        className="flex items-center justify-between gap-2 px-2 py-1.5 text-left text-xs bg-ink/50 hover:bg-ink border border-ink-border/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <span className="truncate text-parchment font-medium">{target.nickname}</span>
-                        <span className="font-mono text-[11px] text-amber shrink-0">
-                          {alreadyVoted ? `Voted ${votes}/${needed}` : `${votes}/${needed}`}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                )}
               </div>
             )}
           </div>
-
-          {activeVoteTarget &&
-            activeVoteTarget.id !== playerId &&
-            currentDisplayedRoom.voteKick &&
-            !hasVotedActive &&
-            canVoteKick && (
-              <div className="flex items-center justify-between gap-2 px-3 py-1.5 bg-amber/10 border border-amber/30 rounded text-xs shrink-0">
-                <span className="text-parchment truncate">
-                  Kick <strong className="text-amber">{activeVoteTarget.nickname}</strong> (
-                  {currentDisplayedRoom.voteKick.voterIds.length}/{currentDisplayedRoom.voteKick.requiredVotes})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => voteKick(activeVoteTarget.id)}
-                  className="px-2 py-0.5 bg-amber text-ink font-semibold uppercase tracking-wider text-[10px] cursor-pointer hover:opacity-90 shrink-0"
-                >
-                  Vote
-                </button>
-              </div>
-            )}
 
           <div className="h-[40%] min-h-0 flex flex-col overflow-hidden">
             <TradePanel room={currentDisplayedRoom} me={displayedMe} />
