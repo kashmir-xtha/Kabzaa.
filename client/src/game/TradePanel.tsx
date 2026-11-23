@@ -4,6 +4,8 @@ import { BOARD } from "./board/data";
 import { useRoom } from "./RoomContext";
 import type { Player, Room, TradeOffer } from "../types";
 
+const QUICK_MONEY_AMOUNTS = [25, 50, 100, 250, 500] as const;
+
 function tradeableTiles(room: Room, ownerId: string) {
   // Find all property groups that have at least one house built on any of their tiles
   const groupsWithHouses = new Set<string>();
@@ -175,6 +177,87 @@ function TradeCard({
   );
 }
 
+function MoneyControls({
+  amount,
+  maxBalance,
+  accent,
+  onChange,
+  onSubmit,
+}: {
+  amount: number;
+  maxBalance: number;
+  accent: "signal" | "teal";
+  onChange: (next: number) => void;
+  onSubmit?: () => void;
+}) {
+  const safeMax = Math.max(0, maxBalance);
+  const remainingAvailable = Math.max(0, safeMax - amount);
+
+  const textClass = accent === "signal" ? "text-signal" : "text-teal";
+  const chipClass =
+    accent === "signal"
+      ? "border-signal/35 text-signal hover:bg-signal/15"
+      : "border-teal/35 text-teal hover:bg-teal/15";
+
+  function addMoney(delta: number) {
+    if (delta > remainingAvailable) return;
+    onChange(Math.min(safeMax, Math.max(0, amount + delta)));
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-ink-border/50 pb-2">
+      <div className="flex items-center gap-1.5 h-6">
+        <span className={`text-sm font-mono font-bold leading-none ${textClass}`}>$</span>
+        <input
+          type="text"
+          inputMode="numeric"
+          value={amount === 0 ? "" : amount}
+          onChange={(e) => {
+            const cleaned = e.target.value.replace(/[^0-9]/g, "");
+            const val = cleaned === "" ? 0 : Math.min(safeMax, Number(cleaned));
+            onChange(val);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onSubmit?.();
+            }
+          }}
+          className={`w-full bg-transparent text-sm font-mono leading-none outline-none placeholder:text-slate/40 ${textClass}`}
+          placeholder="0"
+        />
+        <button
+          type="button"
+          disabled={amount === 0}
+          onClick={() => onChange(0)}
+          className={`text-[10px] font-mono uppercase px-1.5 py-0.5 border border-ink-border text-slate hover:text-parchment hover:border-slate transition-all cursor-pointer shrink-0 ${
+            amount === 0 ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
+        >
+          Clear
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-1">
+        {QUICK_MONEY_AMOUNTS.map((preset) => {
+          const tooBig = preset > remainingAvailable;
+          return (
+            <button
+              key={preset}
+              type="button"
+              disabled={tooBig}
+              onClick={() => addMoney(preset)}
+              className={`text-[10px] font-mono px-1.5 py-0.5 border rounded-xs transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${chipClass}`}
+            >
+              +${preset}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function TradeComposer({
   room,
   me,
@@ -268,6 +351,7 @@ function TradeComposer({
                 onClick={() => {
                   setCounterpartId(p.id);
                   setRequestTiles([]);
+                  setRequestMoney((prev) => Math.min(Math.max(0, p.money), prev));
                 }}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 border text-xs cursor-pointer transition-colors ${counterpartId === p.id ? "border-amber bg-amber/10 text-parchment font-medium" : "border-ink-border bg-ink/40 text-slate hover:border-slate"
                   }`}
@@ -288,21 +372,13 @@ function TradeComposer({
                 <span className="text-[10px] font-mono text-slate">Bal: ${me.money.toLocaleString()}</span>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-mono text-signal font-bold">$</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={offerMoney === 0 ? "" : offerMoney}
-                  onChange={(e) => {
-                    const cleaned = e.target.value.replace(/[^0-9]/g, "");
-                    const val = cleaned === "" ? 0 : Math.min(me.money, Number(cleaned));
-                    setOfferMoney(val);
-                  }}
-                  className="w-full bg-transparent text-sm font-mono text-signal outline-none placeholder:text-slate/40"
-                  placeholder="0"
-                />
-              </div>
+              <MoneyControls
+                amount={offerMoney}
+                maxBalance={me.money}
+                accent="signal"
+                onChange={setOfferMoney}
+                onSubmit={handleSend}
+              />
 
               <div
                 ref={giveScrollRef}
@@ -374,21 +450,13 @@ function TradeComposer({
                 <span className="text-[10px] font-mono text-slate">Bal: ${counterpart.money.toLocaleString()}</span>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <span className="text-sm font-mono text-teal font-bold">$</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={requestMoney === 0 ? "" : requestMoney}
-                  onChange={(e) => {
-                    const cleaned = e.target.value.replace(/[^0-9]/g, "");
-                    const val = cleaned === "" ? 0 : Math.min(counterpart.money, Number(cleaned));
-                    setRequestMoney(val);
-                  }}
-                  className="w-full bg-transparent text-sm font-mono text-teal outline-none placeholder:text-slate/40"
-                  placeholder="0"
-                />
-              </div>
+              <MoneyControls
+                amount={requestMoney}
+                maxBalance={counterpart.money}
+                accent="teal"
+                onChange={setRequestMoney}
+                onSubmit={handleSend}
+              />
 
               <div
                 ref={getScrollRef}
