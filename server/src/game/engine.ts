@@ -748,12 +748,16 @@ function validateTradeSide(room: Room, ownerId: string, side: TradeSide, label: 
   }
 }
 
-function pruneInvalidTrades(room: Room) {
+export function pruneInvalidTrades(room: Room) {
   room.trades = room.trades.filter((trade) => {
     const fromPlayer = room.players.find((p) => p.id === trade.fromId);
     const toPlayer = room.players.find((p) => p.id === trade.toId);
 
     if (!fromPlayer || !toPlayer || fromPlayer.bankrupt || toPlayer.bankrupt) {
+      addLog(
+        room,
+        `An active trade between ${fromPlayer?.nickname ?? "a player"} and ${toPlayer?.nickname ?? "a player"} automatically fell through.`
+      );
       return false;
     }
 
@@ -761,6 +765,10 @@ function pruneInvalidTrades(room: Room) {
     const toHasEnoughMoney = toPlayer.money >= 0 ? toPlayer.money >= trade.request.money : trade.request.money === 0;
 
     if (!fromHasEnoughMoney || !toHasEnoughMoney) {
+      addLog(
+        room,
+        `An active trade between ${fromPlayer.nickname} and ${toPlayer.nickname} automatically fell through.`
+      );
       return false;
     }
 
@@ -786,6 +794,8 @@ export function createTrade(room: Room, fromId: string, toId: string, offer: Tra
   const fromPlayer = room.players.find((p) => p.id === fromId);
   const toPlayer = room.players.find((p) => p.id === toId);
   if (!fromPlayer || !toPlayer) throw new GameError("Player not found.");
+  if (fromPlayer.bankrupt) throw new GameError("Eliminated players cannot propose trade!");
+  if (toPlayer.bankrupt) throw new GameError("You cannot trade with a bankrupt player.");
 
   validateTradeSide(room, fromId, offer, "Offer");
   validateTradeSide(room, toId, request, "Request");
@@ -831,6 +841,8 @@ export function resolveTrade(room: Room, playerId: string, tradeId: string, acce
   const stillValid =
     Boolean(fromPlayer) &&
     Boolean(toPlayer) &&
+    !fromPlayer!.bankrupt &&
+    !toPlayer!.bankrupt &&
     tilesStillValid(trade.offer, trade.fromId) &&
     tilesStillValid(trade.request, trade.toId) &&
     fromHasEnoughMoney &&
@@ -962,6 +974,7 @@ function executeBankruptcy(room: Room, player: Player, creditorId: string | null
 
   player.money = 0;
   room.turnOrder = room.turnOrder.filter((id) => id !== player.id);
+  pruneInvalidTrades(room);
 
   checkWinCondition(room);
 }

@@ -4,7 +4,7 @@ import { avatarColor } from "../avatars";
 import type { Player } from "../../types";
 import jail from "../../assets/jail.png";
 import vacation from "../../assets/vacation.png";
-import treasure from "../../assets/treasure.png"
+import treasure from "../../assets/treasure.png";
 
 const BAR_SIDE: Record<Edge, string> = {
   bottom: "border-t-2 sm:border-t-5",
@@ -107,7 +107,7 @@ function TileIcon({ kind }: { kind: BoardTile["kind"] }) {
       );
     case "tax":
       return (
-        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="2" y="5" width="20" height="14" rx="2" />
           <rect x="4" y="7" width="16" height="10" rx="1" strokeDasharray="1 1" opacity="0.7" />
           <circle cx="12" cy="12" r="2.5" />
@@ -188,7 +188,7 @@ export default function Tile({
 
   if (isPurchasable) {
     const dashColor = ownerColor || "#808080";
-    
+
     const barStyle = {
       [BAR_COLOR_PROP[edge]]: dashColor,
       ...(ownerColor ? { backgroundColor: hexToRgba(ownerColor, 0.35) } : {}),
@@ -203,7 +203,7 @@ export default function Tile({
         {/* Monopoly Group Completion Glow Animation Overlay */}
         {groupFlashColor && (
           <div
-            className="absolute inset-0 z-20 pointer-events-none animate-monopoly-glow"
+            className="absolute inset-0 z-30 pointer-events-none animate-monopoly-glow"
             style={{ "--flash-color": groupFlashColor } as React.CSSProperties}
           />
         )}
@@ -215,7 +215,19 @@ export default function Tile({
           </div>
         )}
 
-        <div className="p-0.5 flex flex-col justify-between h-full w-full relative z-10" title={tile.kind === "utility" ? `Pay $20 for each house and $40 for each hotel owned ${ownerName ? `to ${ownerName}` : ""}` : ownerName ? `${tile.name} (Owned by ${ownerName})` : tile.name}>
+        {/* Absolute House/Hotel Overlay on top of tile, below player tokens */}
+        {tile.kind === "property" && <HousesIndicator houses={houses} />}
+
+        <div
+          className="p-0.5 flex flex-col justify-between h-full w-full relative z-10"
+          title={
+            tile.kind === "utility"
+              ? `Pay $20 for each house and $40 for each hotel owned ${ownerName ? `to ${ownerName}` : ""}`
+              : ownerName
+                ? `${tile.name} (Owned by ${ownerName})`
+                : tile.name
+          }
+        >
           <div className="flex items-center justify-between">
             <span className="text-[7.5px] sm:text-[8.5px] leading-tight font-medium text-parchment/90 line-clamp-2 drop-shadow-xs">
               {tile.name}
@@ -227,11 +239,7 @@ export default function Tile({
             )}
           </div>
 
-          {tile.kind === "property" ? <HousesIndicator houses={houses} /> : <div />}
-
-          <span
-            className={`text-[9px] font-mono text-parchment/90 font-medium drop-shadow-xs`}
-          >
+          <span className="text-[9px] font-mono text-parchment/90 font-medium drop-shadow-xs">
             {displayValue}
           </span>
           <Occupants occupants={occupants} />
@@ -270,7 +278,10 @@ function HousesIndicator({ houses }: { houses: number }) {
 
   if (houses >= 5) {
     return (
-      <div className="flex items-center justify-center my-0.5" title="Hotel (Level 5)">
+      <div
+        className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center"
+        title="Hotel (Level 5)"
+      >
         <svg
           viewBox="0 0 24 24"
           className="w-6.5 h-6.5 fill-current drop-shadow-[0_0_4px_rgba(214,69,69,0.6)]"
@@ -282,16 +293,16 @@ function HousesIndicator({ houses }: { houses: number }) {
           <rect x="18.5" y="10" width="1" height="2.5" rx="0.5" fill="url(#windowGlow)" />
           <rect x="18.5" y="14.5" width="1" height="2.5" rx="0.5" fill="url(#windowGlow)" />
           <path d="M9 21v-4.5a3 3 0 0 1 6 0V21" fill="url(#windowGlow)" />
-          <path d="M3 8h4v13H3V8Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-          <path d="M2 8h6V5H6v1H4V5H2v3Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-          <path d="M17 8h4v13h-4V8Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-          <path d="M16 8h6V5h-2v1h-2V5h-2v3Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-          <path d="M7 10h10v11H7V10Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-          <path d="M7 10h10V7h-2v1h-2V7h-2v1h-2V7H7v3Z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-          <line x1="12" y1="7" x2="12" y2="1" stroke="#3b82f6" stroke-width="1.2" stroke-linecap="round" />
-          <path d="M12 1l4 2.5L12 6V1z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1" stroke-linejoin="round" />
-          <path d="M9 21v-4.5a3 3 0 0 1 6 0V21" stroke="#3b82f6" stroke-width="0.8" />
-          <line x1="2" y1="22" x2="22" y2="22" stroke="#3b82f6" stroke-width="1.8" stroke-linecap="round" />
+          <path d="M3 8h4v13H3V8Z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M2 8h6V5H6v1H4V5H2v3Z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M17 8h4v13h-4V8Z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M16 8h6V5h-2v1h-2V5h-2v3Z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M7 10h10v11H7V10Z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+          <path d="M7 10h10V7h-2v1h-2V7h-2v1h-2V7H7v3Z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+          <line x1="12" y1="7" x2="12" y2="1" stroke="#3b82f6" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M12 1l4 2.5L12 6V1z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1" strokeLinejoin="round" />
+          <path d="M9 21v-4.5a3 3 0 0 1 6 0V21" stroke="#3b82f6" strokeWidth="0.8" />
+          <line x1="2" y1="22" x2="22" y2="22" stroke="#3b82f6" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </div>
     );
@@ -299,17 +310,17 @@ function HousesIndicator({ houses }: { houses: number }) {
 
   return (
     <div
-      className="relative flex items-center justify-center my-0.5"
+      className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center"
       title={`${houses} House${houses > 1 ? "s" : ""}`}
     >
       <svg
         viewBox="0 0 24 24"
         className="w-6.5 h-6.5 fill-current drop-shadow-[0_0_3px_rgba(63,166,107,0.5)]"
       >
-        <path d="M15.5 8V3.5h2V10l-2-2z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-        <path d="M5 10.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9.5L12 4.5 5 10.5z" fill="#3b82f6" stroke="#3b82f6" stroke-width="1.2" stroke-linejoin="round" />
-        <path d="M2.5 10l9.5-8 9.5 8" stroke="#3b82f6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-        <line x1="3" y1="22" x2="21" y2="22" stroke="#3b82f6" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M15.5 8V3.5h2V10l-2-2z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M5 10.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9.5L12 4.5 5 10.5z" fill="#3b82f6" stroke="#3b82f6" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M2.5 10l9.5-8 9.5 8" stroke="#3b82f6" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <line x1="3" y1="22" x2="21" y2="22" stroke="#3b82f6" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       <span className="absolute inset-0 pt-1 flex items-center justify-center text-[10px] font-extrabold font-mono select-none">
         {houses}
@@ -321,7 +332,7 @@ function HousesIndicator({ houses }: { houses: number }) {
 function Occupants({ occupants }: { occupants: Player[] }) {
   if (occupants.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-0.5 justify-center mt-auto pt-0.5">
+    <div className="relative z-20 flex flex-wrap gap-0.5 justify-center mt-auto pt-0.5">
       {occupants.map((p) => (
         <span
           key={p.id}

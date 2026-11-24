@@ -247,7 +247,7 @@ function MoneyControls({
               type="button"
               disabled={tooBig}
               onClick={() => addMoney(preset)}
-              className={`text-[10px] font-mono px-1.5 py-0.5 border rounded-xs transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${chipClass}`}
+              className={`flex-1 text-[10px] font-bold px-1.5 py-0.5 border rounded-xs transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${chipClass}`}
             >
               +${preset}
             </button>
@@ -272,7 +272,7 @@ function TradeComposer({
   onClose: () => void;
 }) {
   const { proposeTrade, respondToTrade } = useRoom();
-  const others = players.filter((p) => p.id !== me.id);
+  const others = players.filter((p) => p.id !== me.id && !p.bankrupt);
 
   const [counterpartId, setCounterpartId] = useState<string | null>(initialData?.counterpartId ?? others[0]?.id ?? null);
   const [offerMoney, setOfferMoney] = useState<number>(initialData?.offerMoney ?? 0);
@@ -291,6 +291,15 @@ function TradeComposer({
   const myTiles = tradeableTiles(room, me.id);
   const theirTiles = counterpart ? tradeableTiles(room, counterpart.id) : [];
 
+  useEffect(() => {
+    if (counterpartId && !others.some((p) => p.id === counterpartId)) {
+      const nextId = others[0]?.id ?? null;
+      setCounterpartId(nextId);
+      setRequestTiles([]);
+      setRequestMoney(0);
+    }
+  }, [others, counterpartId]);
+
   function checkScroll(el: HTMLDivElement | null, setArrow: (v: boolean) => void) {
     if (!el) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
@@ -307,7 +316,7 @@ function TradeComposer({
   }
 
   async function handleSend() {
-    if (!counterpartId || sending) return;
+    if (me.bankrupt || !counterpart || counterpart.bankrupt || !counterpartId || sending) return;
     setSending(true);
 
     if (initialData?.tradeId) {
@@ -324,7 +333,7 @@ function TradeComposer({
     if (ok) onClose();
   }
 
-  if (others.length === 0) return null;
+  if (me.bankrupt || others.length === 0) return null;
 
   return (
     <div
@@ -562,11 +571,13 @@ export default function TradePanel({ room, me }: { room: Room; me: Player }) {
   }, [allTrades.length]);
 
   function handleOpenNew() {
+    if (me.bankrupt) return;
     setCounterData(undefined);
     setComposerOpen(true);
   }
 
   function handleCounter(t: TradeOffer) {
+    if (me.bankrupt) return;
     setCounterData({
       tradeId: t.id,
       counterpartId: t.fromId,
@@ -590,12 +601,14 @@ export default function TradePanel({ room, me }: { room: Room; me: Player }) {
               </span>
             )}
           </div>
-          <button
-            onClick={handleOpenNew}
-            className="text-xs font-medium text-amber hover:text-amber/80 transition-colors cursor-pointer"
-          >
-            + Propose
-          </button>
+          {!me.bankrupt && (
+            <button
+              onClick={handleOpenNew}
+              className="text-xs font-medium text-amber hover:text-amber/80 transition-colors cursor-pointer"
+            >
+              + Propose
+            </button>
+          )}
         </div>
 
         <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
@@ -631,7 +644,7 @@ export default function TradePanel({ room, me }: { room: Room; me: Player }) {
         </div>
       </div>
 
-      {composerOpen && (
+      {composerOpen && !me.bankrupt && (
         <TradeComposer
           room={room}
           me={me}

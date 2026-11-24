@@ -77,14 +77,12 @@ export function RoomProvider({ children }: { children: ReactNode }) {
     function onConnect() {
       setConnected(true);
       const session = loadSession();
-      console.log("[rejoin] session:", session);
       if (session && !hasAttemptedRejoin.current) {
         hasAttemptedRejoin.current = true;
         emitWithAck<{ room: Room; playerId: string }>("room:rejoin", {
           code: session.roomCode,
           playerId: session.playerId,
         }).then((res) => {
-          console.log("[rejoin] ack:", res);
           if (res.ok) {
             setRoom(res.data.room);
             setPlayerId(res.data.playerId);

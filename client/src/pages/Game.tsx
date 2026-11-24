@@ -381,7 +381,7 @@ export default function Game() {
                 ) : (
                   <button
                     onClick={() => setConfirmingForfeit(true)}
-                    className="cursor-pointer text-xs text-slate hover:text-signal transition-colors px-1 font-medium"
+                    className="flex items-center text-xs bg-ink/60 border border-signal/40 px-2 py-0.5 rounded cursor-pointer text-signal hover:text-white transition-colors"
                   >
                     Forfeit
                   </button>
