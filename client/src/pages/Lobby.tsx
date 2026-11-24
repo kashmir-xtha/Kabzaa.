@@ -8,6 +8,7 @@ import type { Room } from "../types";
 
 function startBlockedReason(room: Room): string | null {
   if (room.players.length < 2) return "Need at least 2 players to start.";
+  if (room.players.some((p) => !p.connected)) return "Waiting for offline players to reconnect.";
   if (!room.players.every((p) => p.ready)) return "Waiting for everyone to be ready.";
   if (room.mode === "teams") {
     if (room.players.some((p) => p.teamId === null)) return "Everyone needs to join a team.";

@@ -22,7 +22,7 @@ const MAX_PLAYERS_PER_TEAM = 3;
 // A disconnected player's seat is held for this long before the room is
 // allowed to fully forget them (still counted against maxPlayers so they
 // can reconnect, but eligible for host migration immediately).
-const DISCONNECT_GRACE_MS = 2 * 60 * 1000;
+const DISCONNECT_GRACE_MS = 90 * 1000; // for AFK in lobby
 const DISCONNECT_ELIMINATE_MS = 90 * 1000; // 1:30 to return before elimination
 
 interface Connection {
@@ -110,7 +110,7 @@ export class RoomManager {
     room.players.forEach((p) => {
       this.clearDisconnectEliminationTimer(p.id);
       p.disconnectDeadline = null;
-      p.ready = true;
+      p.ready = p.connected;
       p.money = 0;
       p.position = 0;
       p.inJail = false;
@@ -120,6 +120,10 @@ export class RoomManager {
       p.prisonCount = 0;
       p.freePassCount = 0;
       p.onVacation = false;
+
+      if (!p.connected) {
+        this.scheduleLobbyDisconnectCleanup(room.code, p.id);
+      }
     });
 
     return room;
@@ -150,6 +154,7 @@ export class RoomManager {
     if (!player) throw new GameError("You're not part of that room anymore.");
 
     player.connected = true;
+    player.ready = true;
     player.disconnectDeadline = null;
     this.clearDisconnectTimer(player.id);
     this.clearDisconnectEliminationTimer(player.id);
@@ -207,6 +212,7 @@ export class RoomManager {
     const player = room.players.find((p) => p.id === conn.playerId);
     if (player) {
       player.connected = false;
+      player.ready = false;
       if (room.status === "in_progress" && !player.bankrupt) {
         player.disconnectDeadline = Date.now() + DISCONNECT_ELIMINATE_MS;
         this.scheduleDisconnectElimination(room.code, player.id);
@@ -237,20 +243,16 @@ export class RoomManager {
 
     // Give the player a grace window to reconnect before we drop their seat
     // for good (only applies while still in the lobby).
-    const timer = setTimeout(() => {
-      const stillThere = this.rooms.get(conn.roomCode);
-      if (!stillThere || stillThere.status !== "lobby") return;
-      stillThere.players = stillThere.players.filter((p) => p.id !== conn.playerId || p.connected);
-      this.reassignTeamsAfterLeave(stillThere);
-      if (stillThere.players.length === 0) this.rooms.delete(conn.roomCode);
-    }, DISCONNECT_GRACE_MS);
-    this.disconnectTimers.set(conn.playerId, timer);
+    if (room.status === "lobby") {
+      this.scheduleLobbyDisconnectCleanup(conn.roomCode, conn.playerId);
+    }
 
     return { room, code: conn.roomCode, playerId: conn.playerId };
   }
 
   setReady(socketId: string, ready: boolean): Room {
     const { room, player } = this.requirePlayer(socketId);
+    if (!player.connected) throw new GameError("Reconnect before readying up.");
     player.ready = ready;
     return room;
   }
@@ -341,8 +343,8 @@ export class RoomManager {
     if (room.players.length < MIN_PLAYERS_TO_START) {
       throw new GameError(`You need at least ${MIN_PLAYERS_TO_START} players to start.`);
     }
-    if (!room.players.every((p) => p.ready)) {
-      throw new GameError("Everyone needs to be ready first.");
+    if (!room.players.every((p) => p.connected && p.ready)) {
+      throw new GameError("Everyone needs to be online and ready first.");
     }
     if (room.mode === "teams") {
       const unassigned = room.players.some((p) => p.teamId === null);
@@ -565,6 +567,22 @@ export class RoomManager {
   }
 
   // --- internals -----------------------------------------------------
+  private scheduleLobbyDisconnectCleanup(code: string, playerId: string) {
+    this.clearDisconnectTimer(playerId);
+    const timer = setTimeout(() => {
+      this.disconnectTimers.delete(playerId);
+      const stillThere = this.rooms.get(code);
+      if (!stillThere || stillThere.status !== "lobby") return;
+      stillThere.players = stillThere.players.filter((p) => p.id !== playerId || p.connected);
+      this.reassignTeamsAfterLeave(stillThere);
+      if (stillThere.players.length === 0) {
+        this.rooms.delete(code);
+      } else {
+        this.onBroadcast?.(stillThere);
+      }
+    }, DISCONNECT_GRACE_MS);
+    this.disconnectTimers.set(playerId, timer);
+  }
 
   private requirePlayer(socketId: string): { room: Room; player: Player } {
     const conn = this.socketToConnection.get(socketId);

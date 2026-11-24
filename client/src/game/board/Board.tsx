@@ -137,8 +137,8 @@ export default function Board({
     <div
       className="grid aspect-square h-full max-h-full max-w-full mx-auto bg-ink border border-ink-border rounded-lg p-1 shadow-2xl relative select-none shrink-0"
       style={{
-        gridTemplateColumns: "1.3fr repeat(9, 1fr) 1.3fr",
-        gridTemplateRows: "1.3fr repeat(9, 1fr) 1.3fr",
+        gridTemplateColumns: "1.2fr repeat(9, 1fr) 1.2fr",
+        gridTemplateRows: "1.2fr repeat(9, 1fr) 1.2fr",
         gap: "2px",
       }}
     >
@@ -150,7 +150,7 @@ export default function Board({
         const occupants = byPosition.get(tile.index) ?? [];
         const tileHouses = houses[tile.index] ?? 0;
         const currentRent = getEffectiveRent(tile, ownerId, tileHouses, ownership, mockRoom);
-        
+
         // Check if tile group is currently flashing
         const groupFlashColor = tile.group ? flashingGroups[tile.group] : undefined;
 
