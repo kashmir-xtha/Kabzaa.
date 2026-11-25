@@ -1,4 +1,9 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+/** Total roll time. Both the animation and onRollComplete use this. */
+const ROLL_MS = 500;
+const SIZE = 48; // px
+const HALF = SIZE / 2;
 
 const PIP_LAYOUTS: Record<number, [number, number][]> = {
   1: [[1, 1]],
@@ -9,25 +14,204 @@ const PIP_LAYOUTS: Record<number, [number, number][]> = {
   6: [[0, 0], [0, 2], [1, 0], [1, 2], [2, 0], [2, 2]],
 };
 
-function Die({ value, isRolling }: { value: number | null; isRolling: boolean }) {
-  const shown = value ?? 1;
+/** Where each face sits on the cube (opposite faces add up to 7). */
+const FACE_PLACEMENT: Record<number, string> = {
+  1: "rotateY(0deg)",
+  6: "rotateY(180deg)",
+  2: "rotateY(90deg)",
+  5: "rotateY(-90deg)",
+  3: "rotateX(90deg)",
+  4: "rotateX(-90deg)",
+};
 
+/** Cube rotation (degrees) that brings a given face to the front. */
+const FACE_TO_FRONT: Record<number, { x: number; y: number }> = {
+  1: { x: 0, y: 0 },
+  2: { x: 0, y: -90 },
+  5: { x: 0, y: 90 },
+  6: { x: 0, y: 180 },
+  3: { x: -90, y: 0 },
+  4: { x: 90, y: 0 },
+};
+
+const cubeTransform = (x: number, y: number) => `rotateX(${x}deg) rotateY(${y}deg)`;
+
+/** Next angle that is equivalent to `base`, ahead of `current`, plus extra full turns. */
+const spinTo = (current: number, base: number, extraTurns: number) =>
+  base + 360 * (Math.ceil((current - base) / 360) + extraTurns);
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+function Face({ n }: { n: number }) {
+  const pips = PIP_LAYOUTS[n];
   return (
     <div
-      className={`relative w-14 h-14 rounded-lg bg-parchment border border-ink-border grid grid-cols-3 grid-rows-3 gap-1 p-2 shrink-0 select-none transition-transform ${
-        isRolling ? "animate-dice-shake-2d" : ""
-      }`}
+      className="absolute inset-0 grid grid-cols-3 grid-rows-3 p-1.5 bg-parchment border border-ink-border"
+      style={{
+        borderRadius: 8,
+        transform: `${FACE_PLACEMENT[n]} translateZ(${HALF}px)`,
+        backfaceVisibility: "hidden",
+        // soft highlight so the faces read as rounded plastic, not flat squares
+        backgroundImage:
+          "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), rgba(0,0,0,0.07))",
+      }}
     >
       {Array.from({ length: 9 }).map((_, i) => {
         const r = Math.floor(i / 3);
         const c = i % 3;
-        const active = value !== null && PIP_LAYOUTS[shown]?.some(([pr, pc]) => pr === r && pc === c);
+        const active = pips.some(([pr, pc]) => pr === r && pc === c);
         return (
           <div key={i} className="flex items-center justify-center">
-            {active && <span className="w-2.5 h-2.5 rounded-full bg-ink" />}
+            {active && <span className="w-2 h-2 rounded-full bg-ink" />}
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function Die({
+  value,
+  rollKey,
+  tilt,
+  hopHeight,
+}: {
+  value: number | null;
+  rollKey?: number;
+  tilt: { x: number; y: number };
+  hopHeight: number;
+}) {
+  const shown = value ?? 1;
+
+  const hopRef = useRef<HTMLDivElement>(null);
+  const cubeRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
+
+  const angles = useRef({ ...FACE_TO_FRONT[shown] });
+  const valueRef = useRef(shown);
+  const prevRollKey = useRef(rollKey);
+  valueRef.current = shown;
+
+  const setCube = (x: number, y: number) => {
+    angles.current = { x, y };
+    if (cubeRef.current) cubeRef.current.style.transform = cubeTransform(x, y);
+  };
+
+  // Static sync: show the right face whenever the value changes without a roll.
+  useLayoutEffect(() => {
+    if (rollKey !== undefined && rollKey !== prevRollKey.current) return;
+    const { x, y } = FACE_TO_FRONT[shown];
+    setCube(x, y);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+
+  // Roll: tumble the cube to the final face while hopping.
+  useEffect(() => {
+    if (rollKey === undefined || rollKey === prevRollKey.current) return;
+    prevRollKey.current = rollKey;
+
+    const target = FACE_TO_FRONT[valueRef.current];
+    const from = angles.current;
+    const toX = spinTo(from.x, target.x, 1 + Math.floor(Math.random() * 2));
+    const toY = spinTo(from.y, target.y, 1 + Math.floor(Math.random() * 2));
+
+    if (prefersReducedMotion() || !cubeRef.current || !hopRef.current) {
+      setCube(toX, toY);
+      return;
+    }
+
+    const wobble = (Math.random() * 2 - 1) * 10;
+    const anims: Animation[] = [];
+
+    // 1. Spin: fast start, long settle.
+    anims.push(
+      cubeRef.current.animate(
+        [
+          { transform: cubeTransform(from.x, from.y) },
+          { transform: cubeTransform(toX, toY) },
+        ],
+        { duration: ROLL_MS, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)", fill: "forwards" }
+      )
+    );
+
+    // 2. Hop: toss up, land, tiny bounce.
+    anims.push(
+      hopRef.current.animate(
+        [
+          { offset: 0, transform: "translateY(0) rotate(0deg) scale(1)", easing: "ease-out" },
+          { offset: 0.38, transform: `translateY(${-hopHeight}px) rotate(${wobble}deg) scale(1.08)`, easing: "ease-in" },
+          { offset: 0.78, transform: "translateY(0) rotate(0deg) scale(1)", easing: "ease-out" },
+          { offset: 0.9, transform: "translateY(-4px) rotate(0deg) scale(1)", easing: "ease-in" },
+          { offset: 1, transform: "translateY(0) rotate(0deg) scale(1)" },
+        ],
+        { duration: ROLL_MS }
+      )
+    );
+
+    // 3. Shadow shrinks and fades while the die is in the air.
+    if (shadowRef.current) {
+      anims.push(
+        shadowRef.current.animate(
+          [
+            { offset: 0, transform: "scale(1)", opacity: 0.3 },
+            { offset: 0.38, transform: "scale(0.6)", opacity: 0.12 },
+            { offset: 0.78, transform: "scale(1)", opacity: 0.3 },
+            { offset: 0.9, transform: "scale(0.9)", opacity: 0.24 },
+            { offset: 1, transform: "scale(1)", opacity: 0.3 },
+          ],
+          { duration: ROLL_MS }
+        )
+      );
+    }
+
+    // Commit the end pose so the cube stays put after the animation is removed.
+    angles.current = { x: toX, y: toY };
+    cubeRef.current.style.transform = cubeTransform(toX, toY);
+
+    return () => {
+      anims.forEach((a) => a.cancel());
+    };
+  }, [rollKey, hopHeight]);
+
+  return (
+    <div className="relative shrink-0 select-none" style={{ width: SIZE, height: SIZE }}>
+      <div
+        ref={shadowRef}
+        className="absolute rounded-full bg-black"
+        style={{
+          left: "10%",
+          width: "80%",
+          top: SIZE + 4,
+          height: 8,
+          filter: "blur(3px)",
+          opacity: 0.3,
+        }}
+      />
+      <div
+        ref={hopRef}
+        style={{ width: SIZE, height: SIZE, perspective: 350 }}
+      >
+        {/* fixed resting tilt so the top and one side are always visible */}
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            transformStyle: "preserve-3d",
+            transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+          }}
+        >
+          <div
+            ref={cubeRef}
+            style={{ width: "100%", height: "100%", transformStyle: "preserve-3d" }}
+          >
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <Face key={n} n={n} />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -45,10 +229,7 @@ export default function Dice({
   rollKey?: number;
   onRollComplete?: () => void;
 }) {
-  const [displayDie1, setDisplayDie1] = useState<number | null>(die1 ?? 1);
-  const [displayDie2, setDisplayDie2] = useState<number | null>(die2 ?? 1);
   const [animating, setAnimating] = useState(false);
-
   const prevRollKeyRef = useRef<number | undefined>(rollKey);
   const onRollCompleteRef = useRef(onRollComplete);
 
@@ -57,53 +238,25 @@ export default function Dice({
   }, [onRollComplete]);
 
   useEffect(() => {
-    // If rollKey hasn't changed, just sync static values
-    if (rollKey === undefined || rollKey === prevRollKeyRef.current) {
-      if (die1 != null && !animating) setDisplayDie1(die1);
-      if (die2 != null && !animating) setDisplayDie2(die2);
-      return;
-    }
-
+    if (rollKey === undefined || rollKey === prevRollKeyRef.current) return;
     prevRollKeyRef.current = rollKey;
     setAnimating(true);
 
-    const interval = setInterval(() => {
-      setDisplayDie1(Math.floor(Math.random() * 6) + 1);
-      setDisplayDie2(Math.floor(Math.random() * 6) + 1);
-    }, 50);
-
     const timeout = setTimeout(() => {
-      clearInterval(interval);
-      if (die1 != null) setDisplayDie1(die1);
-      if (die2 != null) setDisplayDie2(die2);
       setAnimating(false);
       onRollCompleteRef.current?.();
-    }, 500); // Exactly 500ms rolling animation
+    }, ROLL_MS);
 
-    return () => {
-      clearInterval(interval);
-      clearTimeout(timeout);
-    };
-  }, [rollKey]); // intentionally removed die1, die2 to prevent mid-animation resets
+    return () => clearTimeout(timeout);
+  }, [rollKey]);
 
   return (
-    <div className="flex items-center gap-3">
-      <Die value={displayDie1} isRolling={animating || rolling} />
-      <Die value={displayDie2} isRolling={animating || rolling} />
-
-      <style>{`
-        @keyframes diceShake2D {
-          0% { transform: rotate(0deg); }
-          20% { transform: rotate(-8deg); }
-          40% { transform: rotate(10deg); }
-          60% { transform: rotate(-6deg); }
-          80% { transform: rotate(4deg); }
-          100% { transform: rotate(0deg); }
-        }
-        .animate-dice-shake-2d {
-          animation: diceShake2D 500ms ease-in-out infinite;
-        }
-      `}</style>
+    <div
+      className="flex items-center gap-5 py-1.5"
+      aria-busy={animating || rolling}
+    >
+      <Die value={die1} rollKey={rollKey} tilt={{ x: -18, y: -22 }} hopHeight={22} />
+      <Die value={die2} rollKey={rollKey} tilt={{ x: -14, y: -30 }} hopHeight={18} />
     </div>
   );
 }
