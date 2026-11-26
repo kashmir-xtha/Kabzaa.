@@ -20,7 +20,7 @@ function tradeableTiles(room: Room, ownerId: string) {
     if ((room.houses[t.index] ?? 0) > 0) return false;
     if (t.group && groupsWithHouses.has(t.group)) return false;
     return true;
-  });
+  }).reverse();
 }
 
 function getTileFlag(tileName: string): string | undefined {

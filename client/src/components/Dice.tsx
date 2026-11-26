@@ -5,6 +5,15 @@ const ROLL_MS = 500;
 const SIZE = 48; // px
 const HALF = SIZE / 2;
 
+/** Dice colours. Slightly grey ivory dice with darker edges. Tweak to taste. */
+const DICE_COLORS = {
+  faceTop: "#dcdce0", // lighter corner of each face
+  faceBottom: "#bdbdc4", // darker corner of each face
+  edge: "rgba(35, 35, 45, 0.75)", // dark outline so the cube shape stays clear
+  pip: "#17171f",
+  shadow: "#000",
+};
+
 const PIP_LAYOUTS: Record<number, [number, number][]> = {
   1: [[1, 1]],
   2: [[0, 0], [2, 2]],
@@ -48,14 +57,14 @@ function Face({ n }: { n: number }) {
   const pips = PIP_LAYOUTS[n];
   return (
     <div
-      className="absolute inset-0 grid grid-cols-3 grid-rows-3 p-1.5 bg-parchment border border-ink-border"
+      className="absolute inset-0 grid grid-cols-3 grid-rows-3 p-1.5"
       style={{
         borderRadius: 8,
         transform: `${FACE_PLACEMENT[n]} translateZ(${HALF}px)`,
         backfaceVisibility: "hidden",
-        // soft highlight so the faces read as rounded plastic, not flat squares
-        backgroundImage:
-          "radial-gradient(circle at 30% 25%, rgba(255,255,255,0.35), rgba(0,0,0,0.07))",
+        border: `1px solid ${DICE_COLORS.edge}`,
+        boxShadow: "inset 0 0 6px rgba(0, 0, 0, 0.18)",
+        backgroundImage: `linear-gradient(145deg, ${DICE_COLORS.faceTop}, ${DICE_COLORS.faceBottom})`,
       }}
     >
       {Array.from({ length: 9 }).map((_, i) => {
@@ -64,7 +73,14 @@ function Face({ n }: { n: number }) {
         const active = pips.some(([pr, pc]) => pr === r && pc === c);
         return (
           <div key={i} className="flex items-center justify-center">
-            {active && <span className="w-2 h-2 rounded-full bg-ink" />}
+            {active && (
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{
+                  background: DICE_COLORS.pip,
+                }}
+              />
+            )}
           </div>
         );
       })}
@@ -155,11 +171,11 @@ function Die({
       anims.push(
         shadowRef.current.animate(
           [
-            { offset: 0, transform: "scale(1)", opacity: 0.3 },
-            { offset: 0.38, transform: "scale(0.6)", opacity: 0.12 },
-            { offset: 0.78, transform: "scale(1)", opacity: 0.3 },
-            { offset: 0.9, transform: "scale(0.9)", opacity: 0.24 },
-            { offset: 1, transform: "scale(1)", opacity: 0.3 },
+            { offset: 0, transform: "scale(1)", opacity: 0.85 },
+            { offset: 0.38, transform: "scale(0.6)", opacity: 0.4 },
+            { offset: 0.78, transform: "scale(1)", opacity: 0.85 },
+            { offset: 0.9, transform: "scale(0.9)", opacity: 0.7 },
+            { offset: 1, transform: "scale(1)", opacity: 0.85 },
           ],
           { duration: ROLL_MS }
         )
@@ -179,14 +195,15 @@ function Die({
     <div className="relative shrink-0 select-none" style={{ width: SIZE, height: SIZE }}>
       <div
         ref={shadowRef}
-        className="absolute rounded-full bg-black"
+        className="absolute rounded-full"
         style={{
+          background: DICE_COLORS.shadow,
           left: "10%",
           width: "80%",
           top: SIZE + 4,
           height: 8,
-          filter: "blur(3px)",
-          opacity: 0.3,
+          filter: "blur(2px)",
+          opacity: 0.85,
         }}
       />
       <div

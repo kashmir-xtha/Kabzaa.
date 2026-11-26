@@ -323,9 +323,8 @@ export default function Game() {
                   }
                   setShowVoteKickMenu((prev) => !prev);
                 }}
-                className={`text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber transition-colors cursor-pointer shrink-0 truncate max-w-44 ${
-                  !canVoteKick ? "opacity-40" : "hover:bg-amber/10"
-                }`}
+                className={`text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber transition-colors cursor-pointer shrink-0 truncate max-w-44 ${!canVoteKick ? "opacity-40" : "hover:bg-amber/10"
+                  }`}
               >
                 {activeVoteTarget && activeVoteTarget.id !== playerId && currentDisplayedRoom.voteKick
                   ? `Vote Kick ${activeVoteTarget.nickname} (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
@@ -335,11 +334,10 @@ export default function Game() {
               </button>
 
               <div
-                className={`flex items-center gap-1 bg-ink-raised transition-all duration-200 origin-left ${
-                  showVoteKickMenu && canVoteKick
+                className={`flex items-center gap-1 bg-ink-raised transition-all duration-200 origin-left ${showVoteKickMenu && canVoteKick
                     ? "opacity-100 translate-x-0 scale-100 pointer-events-auto"
                     : "opacity-0 -translate-x-2 scale-95 pointer-events-none"
-                }`}
+                  }`}
               >
                 {kickableTargets.map((target) => {
                   const isCurrentTarget = currentDisplayedRoom.voteKick?.targetId === target.id;
@@ -354,11 +352,10 @@ export default function Game() {
                         voteKick(target.id);
                         setShowVoteKickMenu(false);
                       }}
-                      className={`transition-transform cursor-pointer shrink-0 ${
-                        alreadyVoted
+                      className={`transition-transform cursor-pointer shrink-0 ${alreadyVoted
                           ? "opacity-35 cursor-not-allowed"
                           : "hover:scale-110"
-                      }`}
+                        }`}
                     >
                       <AvatarBadge id={target.avatar} size={22} />
                     </button>
@@ -850,9 +847,9 @@ function PlayerHud({ room, playerId, currentTurnId }: { room: Room; playerId: st
   const orderedPlayers: Player[] =
     room.turnOrder.length > 0
       ? [
-          ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
-          ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
-        ]
+        ...room.turnOrder.map((id) => playerById.get(id)).filter((p): p is Player => Boolean(p)),
+        ...room.players.filter((p) => !room.turnOrder.includes(p.id)),
+      ]
       : room.players;
 
   return (
@@ -969,7 +966,23 @@ function PropertiesPanel({
     groupedTiles[key].push(tile);
   }
 
-  const groupKeys = Object.keys(groupedTiles);
+  const isSpecialGroup = (key: string) => key === "transit" || key === "utility";
+
+  const groupKeys = Object.keys(groupedTiles).sort((a, b) => {
+    const aSpecial = isSpecialGroup(a);
+    const bSpecial = isSpecialGroup(b);
+    if (aSpecial !== bSpecial) return aSpecial ? 1 : -1;
+    if (aSpecial && bSpecial) {
+      if (a === b) return 0;
+      return a === "transit" ? 1 : -1;
+    }
+    const countDiff = groupedTiles[b].length - groupedTiles[a].length;
+    if (countDiff !== 0) return countDiff;
+
+    const maxIndexA = Math.max(...groupedTiles[a].map((t) => t.index));
+    const maxIndexB = Math.max(...groupedTiles[b].map((t) => t.index));
+    return maxIndexB - maxIndexA;
+  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [showArrow, setShowArrow] = useState(false);
