@@ -114,6 +114,7 @@ export interface Room {
   pendingPostPurchasePhase: TurnPhase | null;
   trades: TradeOffer[];
   voteKick?: VoteKickState | null;
+  voteKicks?: Record<string, VoteKickState>;
   chatMessages: ChatMessage[];
   mortgaged: Record<number, boolean>;
   winnerId: string | null;

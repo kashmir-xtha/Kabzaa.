@@ -249,9 +249,31 @@ export default function Game() {
     !displayedMe.bankrupt &&
     activeOnlinePlayersCount >= 3 &&
     kickableTargets.length > 0;
-  const activeVoteTarget = currentDisplayedRoom.voteKick
-    ? currentDisplayedRoom.players.find((p) => p.id === currentDisplayedRoom.voteKick?.targetId)
-    : null;
+
+  function getVotesForTarget(targetId: string): number {
+    const roomWithMap = currentDisplayedRoom as Room & {
+      voteKicks?: Record<string, { voterIds?: string[] }>;
+    };
+    const fromMap = roomWithMap.voteKicks?.[targetId]?.voterIds?.length;
+    if (typeof fromMap === "number") return fromMap;
+    if (currentDisplayedRoom.voteKick?.targetId === targetId) {
+      return currentDisplayedRoom.voteKick.voterIds.length;
+    }
+    return 0;
+  }
+
+  function hasAlreadyVotedForTarget(targetId: string): boolean {
+    if (!playerId) return false;
+    const roomWithMap = currentDisplayedRoom as Room & {
+      voteKicks?: Record<string, { voterIds?: string[] }>;
+    };
+    const mapVoters = roomWithMap.voteKicks?.[targetId]?.voterIds;
+    if (Array.isArray(mapVoters)) return mapVoters.includes(playerId);
+    return (
+      currentDisplayedRoom.voteKick?.targetId === targetId &&
+      currentDisplayedRoom.voteKick.voterIds.includes(playerId)
+    );
+  }
 
   return (
     <div className="h-dvh w-screen overflow-hidden p-3 bg-ink text-parchment font-sans">
@@ -272,7 +294,7 @@ export default function Game() {
         {/* COLUMN 2 (MIDDLE): Full Board with Center Panel & Log */}
         <main className="h-full min-h-0 min-w-0 flex items-center justify-center relative overflow-hidden">
           <Board
-            players={currentDisplayedRoom.players}
+            players={currentDisplayedRoom.players.filter((p) => !p.bankrupt)}
             ownership={currentDisplayedRoom.ownership}
             houses={currentDisplayedRoom.houses}
             mortgaged={currentDisplayedRoom.mortgaged}
@@ -326,38 +348,40 @@ export default function Game() {
                 className={`text-xs font-semibold px-2.5 py-1 rounded border border-amber/40 text-amber transition-colors cursor-pointer shrink-0 truncate max-w-44 ${!canVoteKick ? "opacity-40" : "hover:bg-amber/10"
                   }`}
               >
-                {activeVoteTarget && activeVoteTarget.id !== playerId && currentDisplayedRoom.voteKick
-                  ? `Vote Kick ${activeVoteTarget.nickname} (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
-                  : currentDisplayedRoom.voteKick
-                    ? `Vote Kick (${currentDisplayedRoom.voteKick.voterIds.length}/${currentDisplayedRoom.voteKick.requiredVotes})`
-                    : "Vote Kick"}
+                Vote Kick
               </button>
 
               <div
                 className={`flex items-center gap-1 bg-ink-raised transition-all duration-200 origin-left ${showVoteKickMenu && canVoteKick
-                    ? "opacity-100 translate-x-0 scale-100 pointer-events-auto"
-                    : "opacity-0 -translate-x-2 scale-95 pointer-events-none"
+                  ? "opacity-100 translate-x-0 scale-100 pointer-events-auto"
+                  : "opacity-0 -translate-x-2 scale-95 pointer-events-none"
                   }`}
               >
                 {kickableTargets.map((target) => {
-                  const isCurrentTarget = currentDisplayedRoom.voteKick?.targetId === target.id;
-                  const alreadyVoted = isCurrentTarget && currentDisplayedRoom.voteKick!.voterIds.includes(playerId);
+                  const voteCount = getVotesForTarget(target.id);
+                  const alreadyVoted = hasAlreadyVotedForTarget(target.id);
 
                   return (
                     <button
                       key={target.id}
                       type="button"
                       disabled={alreadyVoted}
+                      title={`${target.nickname}${voteCount > 0 ? ` (${voteCount} vote${voteCount > 1 ? "s" : ""})` : ""}`}
                       onClick={() => {
                         voteKick(target.id);
                         setShowVoteKickMenu(false);
                       }}
-                      className={`transition-transform cursor-pointer shrink-0 ${alreadyVoted
-                          ? "opacity-35 cursor-not-allowed"
-                          : "hover:scale-110"
+                      className={`relative w-5.5 h-5.5 rounded-full overflow-hidden transition-transform cursor-pointer shrink-0 ${alreadyVoted
+                        ? "opacity-45 cursor-not-allowed"
+                        : "hover:scale-110"
                         }`}
                     >
                       <AvatarBadge id={target.avatar} size={22} />
+                      {voteCount > 0 && (
+                        <span className="absolute inset-0 bg-gray-500/40 flex items-center justify-center text-[10px] font-mono font-bold text-white leading-none select-none">
+                          {voteCount}
+                        </span>
+                      )}
                     </button>
                   );
                 })}

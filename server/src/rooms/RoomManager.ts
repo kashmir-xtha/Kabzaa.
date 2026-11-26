@@ -101,6 +101,7 @@ export class RoomManager {
     room.mortgaged = {};
     room.trades = [];
     room.voteKick = null;
+    room.voteKicks = {};
     room.pendingPostPurchasePhase = null;
     room.winnerId = null;
     room.winnerTeamId = null;
@@ -218,17 +219,24 @@ export class RoomManager {
         this.scheduleDisconnectElimination(room.code, player.id);
       }
 
-      if (room.voteKick) {
+      if (room.voteKicks) {
         const activeOnline = room.players.filter((p) => p.connected && !p.bankrupt);
-        if (room.voteKick.targetId === player.id || activeOnline.length < 3) {
+        if (activeOnline.length < 3) {
           clearVoteKick(room);
         } else {
-          const eligibleVoterIds = activeOnline
-            .filter((p) => p.id !== room.voteKick!.targetId)
-            .map((p) => p.id);
-          const eligibleSet = new Set(eligibleVoterIds);
-          room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
-          room.voteKick.requiredVotes = Math.max(2, eligibleVoterIds.length);
+          for (const [key, vote] of Object.entries(room.voteKicks)) {
+            if (key === player.id || vote.targetId === player.id) {
+              delete room.voteKicks[key];
+              continue;
+            }
+            const eligibleVoterIds = activeOnline
+              .filter((p) => p.id !== vote.targetId)
+              .map((p) => p.id);
+            const eligibleSet = new Set(eligibleVoterIds);
+            vote.voterIds = vote.voterIds.filter((id) => id !== player.id && eligibleSet.has(id));
+            vote.requiredVotes = Math.max(2, eligibleVoterIds.length);
+          }
+          room.voteKick = Object.values(room.voteKicks).at(-1) ?? null;
         }
       }
     }

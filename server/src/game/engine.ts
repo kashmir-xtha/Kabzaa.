@@ -408,6 +408,7 @@ export function initializeGame(room: Room) {
   room.mortgaged = {};
   room.trades = [];
   room.voteKick = null;
+  room.voteKicks = {};
   room.pendingPostPurchasePhase = null;
   room.winnerId = null;
   room.winnerTeamId = null;
@@ -522,38 +523,51 @@ export function voteKick(room: Room, voterId: string, targetId: string): boolean
   const target = room.players.find((p) => p.id === targetId);
   if (!voter || !target) throw new GameError("Player not found.");
 
-  // Eligible voters: all active (connected and non-bankrupt) players except the target.
+  room.voteKicks ??= {};
+
   const eligibleVoterIds = room.players
     .filter((p) => p.connected && !p.bankrupt && p.id !== targetId)
     .map((p) => p.id);
-
+  const eligibleSet = new Set(eligibleVoterIds);
   const requiredVotes = Math.max(2, eligibleVoterIds.length);
 
-  if (!room.voteKick || room.voteKick.targetId !== targetId) {
-    room.voteKick = {
+  let entry = room.voteKicks[targetId];
+
+  if (!entry) {
+    entry = {
       targetId,
       initiatorId: voter.id,
       voterIds: [voter.id],
       requiredVotes,
       createdAt: Date.now(),
     };
+    room.voteKicks[targetId] = entry;
     addLog(room, `${voter.nickname} started a vote to kick ${target.nickname} (1/${requiredVotes}).`);
   } else {
-    room.voteKick.requiredVotes = requiredVotes;
-    const eligibleSet = new Set(eligibleVoterIds);
-    room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
-
-    if (!room.voteKick.voterIds.includes(voter.id)) {
-      room.voteKick.voterIds.push(voter.id);
+    entry.requiredVotes = requiredVotes;
+    entry.voterIds = entry.voterIds.filter((id) => eligibleSet.has(id));
+    if (!entry.voterIds.includes(voter.id)) {
+      entry.voterIds.push(voter.id);
       addLog(
         room,
-        `${voter.nickname} voted to kick ${target.nickname} (${room.voteKick.voterIds.length}/${requiredVotes}).`
+        `${voter.nickname} voted to kick ${target.nickname} (${entry.voterIds.length}/${requiredVotes}).`
       );
     }
   }
 
-  if (room.voteKick.voterIds.length >= requiredVotes) {
-    room.voteKick = null;
+  room.voteKick = entry;
+
+  if (entry.voterIds.length >= requiredVotes) {
+    delete room.voteKicks[targetId];
+    for (const [key, vote] of Object.entries(room.voteKicks)) {
+      if (key === targetId || vote.targetId === targetId) {
+        delete room.voteKicks[key];
+      } else {
+        vote.voterIds = vote.voterIds.filter((id) => id !== targetId);
+      }
+    }
+    room.voteKick = Object.values(room.voteKicks).at(-1) ?? null;
+
     addLog(room, `Vote passed — ${target.nickname} was kicked from the match.`);
     declareBankruptcy(room, target.id);
     return true;
@@ -561,6 +575,7 @@ export function voteKick(room: Room, voterId: string, targetId: string): boolean
 
   return false;
 }
+
 export function payBailAndRoll(room: Room) {
   const player = currentPlayer(room);
   const currentBail = (player.prisonCount || 1) * JAIL_BAIL; // Scaled bail calculation
@@ -932,8 +947,10 @@ function checkWinCondition(room: Room) {
 }
 
 export function clearVoteKick(room: Room) {
-  if (!room.voteKick) return;
+  const hadVotes = Boolean(room.voteKick) || Boolean(room.voteKicks && Object.keys(room.voteKicks).length > 0);
+  if (!hadVotes) return;
   room.voteKick = null;
+  room.voteKicks = {};
   addLog(room, "Vote to kick fell through.");
 }
 
@@ -944,15 +961,22 @@ function executeBankruptcy(room: Room, player: Player, creditorId: string | null
   const ownedTiles = BOARD.filter((t) => room.ownership[t.index] === player.id).map((t) => t.index);
   const creditor = creditorId ? room.players.find((p) => p.id === creditorId && !p.bankrupt) : undefined;
 
-  if (room.voteKick) {
-    const activeOnline = room.players.filter((p) => p.connected && !p.bankrupt);
-    if (room.voteKick.targetId === player.id || activeOnline.length < 3) {
+  const activeOnline = room.players.filter((p) => p.connected && !p.bankrupt);
+  if (room.voteKicks) {
+    if (activeOnline.length < 3) {
       clearVoteKick(room);
     } else {
-      const eligibleIds = activeOnline.filter((p) => p.id !== room.voteKick!.targetId).map((p) => p.id);
-      const eligibleSet = new Set(eligibleIds);
-      room.voteKick.voterIds = room.voteKick.voterIds.filter((id) => eligibleSet.has(id));
-      room.voteKick.requiredVotes = Math.max(2, eligibleIds.length);
+      for (const [key, vote] of Object.entries(room.voteKicks)) {
+        if (key === player.id || vote.targetId === player.id) {
+          delete room.voteKicks[key];
+          continue;
+        }
+        const eligibleIds = activeOnline.filter((p) => p.id !== vote.targetId).map((p) => p.id);
+        const eligibleSet = new Set(eligibleIds);
+        vote.voterIds = vote.voterIds.filter((id) => id !== player.id && eligibleSet.has(id));
+        vote.requiredVotes = Math.max(2, eligibleIds.length);
+      }
+      room.voteKick = Object.values(room.voteKicks).at(-1) ?? null;
     }
   }
 
