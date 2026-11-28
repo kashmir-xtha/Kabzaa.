@@ -42,6 +42,8 @@ export default function Game() {
   const [rollKey, setRollKey] = useState(0);
 
   const prevRollSignatureRef = useRef<string | null>(null);
+  const prevTurnPhaseRef = useRef<Room["turnPhase"] | null>(null);
+  const isWagerRollRef = useRef(false);
   const pendingRoomRef = useRef<Room | null>(room);
   const animationStateRef = useRef<"idle" | "rolling" | "walking">("idle");
 
@@ -60,6 +62,7 @@ export default function Game() {
 
   useEffect(() => {
     if (!room) return;
+    const previousPhase = prevTurnPhaseRef.current;
     pendingRoomRef.current = room;
 
     const currentRollSignature = room.lastRoll
@@ -71,6 +74,7 @@ export default function Game() {
       currentRollSignature !== prevRollSignatureRef.current;
 
     if (isNewRoll) {
+      isWagerRollRef.current = previousPhase === "awaiting-wager";
       prevRollSignatureRef.current = currentRollSignature;
       animationStateRef.current = "rolling";
       setRollKey((k) => k + 1);
@@ -78,6 +82,7 @@ export default function Game() {
       // Ultimate safety fallback: force full sync after 4 seconds if anything hangs
       const safetyTimer = setTimeout(() => {
         if (animationStateRef.current !== "idle") {
+          isWagerRollRef.current = false;
           animationStateRef.current = "idle";
           if (pendingRoomRef.current) {
             setDisplayedRoom(pendingRoomRef.current);
@@ -85,15 +90,27 @@ export default function Game() {
         }
       }, 4000);
 
+      prevTurnPhaseRef.current = room.turnPhase;
       return () => clearTimeout(safetyTimer);
     } else if (animationStateRef.current === "idle") {
       setDisplayedRoom(room);
     }
+
+    prevTurnPhaseRef.current = room.turnPhase;
   }, [room]);
 
   const handleRollComplete = () => {
     if (!pendingRoomRef.current) return;
     const targetRoom = pendingRoomRef.current;
+    const wasWagerRoll = isWagerRollRef.current;
+    isWagerRollRef.current = false;
+
+    if (wasWagerRoll) {
+      animationStateRef.current = "idle";
+      setDisplayedRoom(targetRoom);
+      return;
+    }
+
     const turnPlayerId = targetRoom.turnOrder[targetRoom.currentTurnIndex];
 
     const oldPlayer = displayedRoom?.players.find((p) => p.id === turnPlayerId);
@@ -189,7 +206,7 @@ export default function Game() {
       return;
     }
 
-    // --- STANDARD SINGLE-STAGE WALK (Only skipped if start === end AND no waypoint) ---
+    // --- STANDARD SINGLE-STAGE WALK (Skipped if start === end AND no waypoint) ---
     if (oldPlayer.position === newPlayer.position) {
       animationStateRef.current = "idle";
       setDisplayedRoom(targetRoom);

@@ -161,60 +161,58 @@ function handleTwist(room: Room, player: Player) {
     {
       action: (p: Player) => {
         const initialPos = p.position;
-        room.animationWaypoint = initialPos; // Record Twist tile as waypoint
-        const steps = Math.floor(Math.random() * 3) + 1;
-        const nextPos = initialPos + steps;
-        p.position = nextPos;
-        const currentTile = tileAt(nextPos);
-        return `Found a shortcut! Advance ${steps} tiles to ${currentTile.name}.`;
-      }
-    },
-    {
-      action: (p: Player) => {
-        const initialPos = p.position;
-        room.animationWaypoint = initialPos; // Record Twist tile as waypoint
-        const steps = Math.floor(Math.random() * 5) + 1;
-        const nextPos = initialPos - steps;
-        p.position = nextPos;
-        const currentTile = tileAt(nextPos);
-        return `Took a wrong path! Move back ${steps} tiles to ${currentTile.name}.`;
-      }
-    },
-    {
-      action: (p: Player) => {
-        const initialPos = p.position;
         room.animationWaypoint = initialPos;
-        const nextPos = 30; // Position for Prison;
-        p.position = nextPos;
-        return "Caught giving corruption! Sentence to Prison!";
-      }
-    },
-    {
-      action: (p: Player) => {
-        const initialPos = p.position;
-        room.animationWaypoint = initialPos;
-        const nextPos = 0; // Position for Start;
-        p.position = nextPos;
-        p.money += 500
-        addLog(room, "Send to START!!");
-        return `${p.nickname} landed on Start and collected $500.`;
-      }
-    },
-    {
-      action: (p: Player, r: Room) => {
-        const initialPos = p.position;
-        room.animationWaypoint = initialPos;
-        const choice = Math.floor(Math.random() * 2) + 1; // choice between spain or UK area
-        let nextPos = 0;
+        const choice = Math.floor(Math.random() * 2) + 1; // choice between go to jail or start
+        let nextPos;
         if (choice === 1) {
-          nextPos = 10 + (Math.floor(Math.random() * 5) + 1); // surprise visit to spain area
+          nextPos = 0;
+          p.position = nextPos;
+          p.money += 500;
+          addLog(room, "Send to START!!");
+          return `${p.nickname} landed on Start and collected $500.`;
         }
         else {
-          nextPos = 30 - (Math.floor(Math.random() * 4) + 1); // surprise visit to UK area
+          nextPos = 30; // Position for Prison
+          p.position = nextPos;
+          return "Caught giving corruption! Sentence to Prison!";
         }
-        p.position = nextPos;
-        const currentTile = tileAt(nextPos);
-        return `Suprise visit to ${currentTile.name}`;
+      }
+    },
+    {
+      action: (p: Player) => {
+        const initialPos = p.position;
+        room.animationWaypoint = initialPos;
+        const choice = Math.floor(Math.random() * 2) + 1; // choice between move tiles or surprise visit 
+        if (choice === 1) {
+          const choice = Math.floor(Math.random() * 2) + 1; // choice between go forward or backward
+          if (choice === 1) {
+            const steps = Math.floor(Math.random() * 5) + 1;
+            const nextPos = initialPos - steps;
+            p.position = nextPos;
+            const currentTile = tileAt(nextPos);
+            return `Took a wrong path! Move back ${steps} tiles to ${currentTile.name}.`;
+          }
+          else {
+            const steps = Math.floor(Math.random() * 3) + 1;
+            const nextPos = initialPos + steps;
+            p.position = nextPos;
+            const currentTile = tileAt(nextPos);
+            return `Found a shortcut! Advance ${steps} tiles to ${currentTile.name}.`;
+          }
+        }
+        else {
+          const choice = Math.floor(Math.random() * 2) + 1; // choice between surprise visit to spain or UK area 
+          let nextPos = 0;
+          if (choice === 1) {
+            nextPos = 10 + (Math.floor(Math.random() * 5) + 1); 
+          }
+          else {
+            nextPos = 30 - (Math.floor(Math.random() * 4) + 1); 
+          }
+          p.position = nextPos;
+          const currentTile = tileAt(nextPos);
+          return `Suprise visit to ${currentTile.name}`;
+        }
       }
     }
   ];
