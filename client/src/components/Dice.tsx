@@ -238,26 +238,73 @@ export default function Dice({
   die2,
   rolling = false,
   rollKey,
+  volume = 0.65,
   onRollComplete,
 }: {
   die1: number | null;
   die2: number | null;
   rolling?: boolean;
   rollKey?: number;
+  volume?: number;
   onRollComplete?: () => void;
 }) {
   const [animating, setAnimating] = useState(false);
   const prevRollKeyRef = useRef<number | undefined>(rollKey);
   const onRollCompleteRef = useRef(onRollComplete);
+  const volumeRef = useRef(volume);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const stopAudioTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     onRollCompleteRef.current = onRollComplete;
   }, [onRollComplete]);
 
   useEffect(() => {
+    volumeRef.current = Math.min(1, Math.max(0, volume));
+    if (audioRef.current) {
+      audioRef.current.volume = volumeRef.current;
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    return () => {
+      if (stopAudioTimerRef.current) clearTimeout(stopAudioTimerRef.current);
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (rollKey === undefined || rollKey === prevRollKeyRef.current) return;
     prevRollKeyRef.current = rollKey;
     setAnimating(true);
+
+    if (volumeRef.current > 0 && typeof Audio !== "undefined") {
+      if (!audioRef.current) {
+        const audio = new Audio("/sounds/dice-roll.mp3");
+        audio.preload = "auto";
+        audioRef.current = audio;
+      }
+
+      const audio = audioRef.current;
+      if (stopAudioTimerRef.current) {
+        clearTimeout(stopAudioTimerRef.current);
+        stopAudioTimerRef.current = null;
+      }
+
+      audio.volume = volumeRef.current;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {
+        // Ignore playback rejection if browser audio policy blocks it
+      });
+
+      stopAudioTimerRef.current = setTimeout(() => {
+        audio.pause();
+        audio.currentTime = 0;
+      }, ROLL_MS);
+    }
 
     const timeout = setTimeout(() => {
       setAnimating(false);

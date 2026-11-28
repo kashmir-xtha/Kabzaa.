@@ -11,6 +11,17 @@ import { useRoom } from "../game/RoomContext";
 import { useToast } from "../components/Toast";
 import type { Player, Room } from "../types";
 
+const DICE_VOLUME_STORAGE_KEY = "kabzaa_dice_volume";
+
+function readInitialVolume(): number {
+  if (typeof window === "undefined") return 0.65;
+  const saved = window.localStorage.getItem(DICE_VOLUME_STORAGE_KEY);
+  if (saved === null) return 0.65;
+  const parsed = Number(saved);
+  if (Number.isNaN(parsed)) return 0.65;
+  return Math.min(1, Math.max(0, parsed));
+}
+
 export default function Game() {
   const {
     room,
@@ -36,6 +47,8 @@ export default function Game() {
   const { push } = useToast();
   const [confirmingForfeit, setConfirmingForfeit] = useState(false);
   const [showVoteKickMenu, setShowVoteKickMenu] = useState(false);
+  const [diceVolume, setDiceVolume] = useState<number>(readInitialVolume);
+  const lastNonZeroVolumeRef = useRef<number>(diceVolume > 0 ? diceVolume : 0.65);
   const voteKickContainerRef = useRef<HTMLDivElement>(null);
 
   const [displayedRoom, setDisplayedRoom] = useState<Room | null>(room);
@@ -46,6 +59,15 @@ export default function Game() {
   const isWagerRollRef = useRef(false);
   const pendingRoomRef = useRef<Room | null>(room);
   const animationStateRef = useRef<"idle" | "rolling" | "walking">("idle");
+
+  useEffect(() => {
+    if (diceVolume > 0) {
+      lastNonZeroVolumeRef.current = diceVolume;
+    }
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(DICE_VOLUME_STORAGE_KEY, String(diceVolume));
+    }
+  }, [diceVolume]);
 
   useEffect(() => {
     if (!showVoteKickMenu) return;
@@ -292,15 +314,56 @@ export default function Game() {
     );
   }
 
+  function toggleMute() {
+    if (diceVolume > 0) {
+      setDiceVolume(0);
+    } else {
+      setDiceVolume(lastNonZeroVolumeRef.current || 0.65);
+    }
+  }
+
   return (
     <div className="h-dvh w-screen overflow-hidden p-3 bg-ink text-parchment font-sans">
       {gameOver && <GameOverBanner onReturnToLobby={returnToLobby} room={currentDisplayedRoom} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] xl:grid-cols-[300px_1fr_340px] h-full w-full gap-3 md:gap-4 min-h-0 overflow-hidden">
-        {/* COLUMN 1 (LEFT): Brand + Player HUD + Chat */}
+        {/* COLUMN 1 (LEFT): Brand + Volume + Player HUD + Chat */}
         <aside className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
-          <div className="border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between">
+          <div className="border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between gap-2">
             <Wordmark size="sm" />
+            <div className="flex items-center gap-1.5 shrink-0" title={`Dice volume: ${Math.round(diceVolume * 100)}%`}>
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={diceVolume === 0 ? "Unmute dice sound" : "Mute dice sound"}
+                className="text-slate hover:text-amber transition-colors cursor-pointer p-0.5 rounded"
+              >
+                {diceVolume === 0 ? (
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  </svg>
+                )}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(diceVolume * 100)}
+                onChange={(e) => setDiceVolume(Number(e.target.value) / 100)}
+                aria-label="Dice roll volume"
+                className="w-16 h-1.5 appearance-none bg-ink-border rounded-full cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:h-2.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-amber [&::-webkit-slider-thumb]:border-0 [&::-moz-range-thumb]:w-2.5 [&::-moz-range-thumb]:h-2.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-amber [&::-moz-range-thumb]:border-0" />
+              <span className="text-[10px] font-mono text-slate w-7 text-right tabular-nums">
+                {Math.round(diceVolume * 100)}%
+              </span>
+            </div>
           </div>
           <PlayerHud room={currentDisplayedRoom} playerId={playerId} currentTurnId={currentTurnId} />
           <div className="flex-1 min-h-0 flex flex-col">
@@ -321,6 +384,7 @@ export default function Game() {
               room={currentDisplayedRoom}
               latestLastRoll={room.lastRoll}
               rollKey={rollKey}
+              diceVolume={diceVolume}
               currentPlayer={currentPlayer}
               isMyTurn={isMyTurn && !gameOver}
               me={displayedMe}
@@ -525,6 +589,7 @@ function CenterPanel({
   room,
   latestLastRoll,
   rollKey,
+  diceVolume,
   currentPlayer,
   isMyTurn,
   me,
@@ -542,6 +607,7 @@ function CenterPanel({
   room: Room;
   latestLastRoll: Room["lastRoll"];
   rollKey: number;
+  diceVolume: number;
   currentPlayer: Player | null;
   isMyTurn: boolean;
   me: Player;
@@ -588,6 +654,7 @@ function CenterPanel({
           die1={latestLastRoll?.die1 ?? null}
           die2={latestLastRoll?.die2 ?? null}
           rollKey={rollKey}
+          volume={diceVolume}
           onRollComplete={onRollComplete}
         />
       </div>
