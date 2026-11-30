@@ -14,7 +14,6 @@ export interface BoardTile {
   index: number;
   kind: TileKind;
   name: string;
-  description?: string;
   group?: string;
   price?: number;
   taxAmount?: number;
@@ -52,7 +51,7 @@ export const LAND_START_AMOUNT = 500;      // Awarded when landing directly on S
 export const JAIL_BAIL = 50;
 
 export const BOARD: BoardTile[] = [
-  { index: 0, kind: "start", name: "Start", description: "Landing here grants a \$500 cash bonus!" },
+  { index: 0, kind: "start", name: "Start" },
   { index: 1, kind: "property", name: "Kathmandu", group: "nepal", price: 60, rent: 2 },
   { index: 2, kind: "treasure", name: "Treasure" },
   { index: 3, kind: "property", name: "Pokhara", group: "nepal", price: 60, rent: 4 },
@@ -62,7 +61,7 @@ export const BOARD: BoardTile[] = [
   { index: 7, kind: "twist", name: "Twist" },
   { index: 8, kind: "property", name: "Petersburg", group: "russia", price: 100, rent: 6 },
   { index: 9, kind: "property", name: "Moscow", group: "russia", price: 120, rent: 8 },
-  { index: 10, kind: "wager", name: "High Stakes", description: "Gamble cash — roll 8 or 8+ to double your bet!" },
+  { index: 10, kind: "wager", name: "High Stakes" },
   { index: 11, kind: "property", name: "Valencia", group: "spain", price: 140, rent: 10 },
   { index: 12, kind: "utility", name: "Hydro Works", price: 250 },
   { index: 13, kind: "property", name: "Barcelona", group: "spain", price: 140, rent: 10 },
@@ -72,7 +71,7 @@ export const BOARD: BoardTile[] = [
   { index: 17, kind: "treasure", name: "Treasure" },
   { index: 18, kind: "property", name: "Frankfurt", group: "germany", price: 180, rent: 14 },
   { index: 19, kind: "property", name: "Munich", group: "germany", price: 200, rent: 16 },
-  { index: 20, kind: "rest", name: "Vacation", description: "Collect the Bounty Pool (accumulated from taxes, lost bets, & bail) with guaranteed \$100, but you skip a turn!" },
+  { index: 20, kind: "rest", name: "Vacation" },
   { index: 21, kind: "property", name: "Osaka", group: "japan", price: 220, rent: 18 },
   { index: 22, kind: "twist", name: "Twist" },
   { index: 23, kind: "property", name: "Yokohama", group: "japan", price: 220, rent: 18 },
@@ -82,7 +81,7 @@ export const BOARD: BoardTile[] = [
   { index: 27, kind: "property", name: "Manchester", group: "uk", price: 260, rent: 22 },
   { index: 28, kind: "utility", name: "Power Co.", price: 250 },
   { index: 29, kind: "property", name: "London", group: "uk", price: 280, rent: 24 },
-  { index: 30, kind: "jail", name: "Prison", description: "Locked in! Your owned properties collect zero rent while you're jailed." },
+  { index: 30, kind: "jail", name: "Prison" },
   { index: 31, kind: "property", name: "Sharjah", group: "uae", price: 300, rent: 26 },
   { index: 32, kind: "property", name: "Abu Dhabi", group: "uae", price: 300, rent: 26 },
   { index: 33, kind: "treasure", name: "Treasure" },

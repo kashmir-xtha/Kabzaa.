@@ -331,7 +331,7 @@ export default function Game() {
         <aside className="h-full min-h-0 flex flex-col gap-3 overflow-hidden">
           <div className="border border-ink-border bg-ink-raised p-3 shrink-0 flex items-center justify-between gap-2">
             <Wordmark size="sm" />
-            <div className="flex items-center gap-1.5 shrink-0" title={`Dice volume: ${Math.round(diceVolume * 100)}%`}>
+            <div className="flex items-center gap-1.5 shrink-0" title={`Volume: ${Math.round(diceVolume * 100)}%`}>
               <button
                 type="button"
                 onClick={toggleMute}

@@ -146,7 +146,6 @@ export default function Tile({
   occupants,
   isCorner,
   ownerColor,
-  ownerName,
   houses = 0,
   rent,
   bountyPool,
@@ -157,7 +156,6 @@ export default function Tile({
   occupants: Player[];
   isCorner: boolean;
   ownerColor?: string;
-  ownerName?: string;
   houses?: number;
   rent?: number;
   bountyPool?: number;
@@ -167,7 +165,7 @@ export default function Tile({
 
   if (isCorner) {
     return (
-      <div className={`${base} flex-col items-center justify-center gap-0.5 text-center p-0.5`} title={tile.description}>
+      <div className={`${base} flex-col items-center justify-center gap-0.5 text-center p-0.5`}>
         <div className="text-amber">
           <TileIcon kind={tile.kind} />
         </div>
@@ -220,13 +218,6 @@ export default function Tile({
 
         <div
           className="p-0.5 flex flex-col justify-between h-full w-full relative z-10"
-          title={
-            tile.kind === "utility"
-              ? `Pay $20 for each house and $40 for each hotel owned ${ownerName ? `to ${ownerName}` : ""}`
-              : ownerName
-                ? `${tile.name} (Owned by ${ownerName})`
-                : tile.name
-          }
         >
           <div className="flex items-center justify-between">
             <span className="text-[7.5px] sm:text-[8.5px] leading-tight font-medium text-parchment/90 line-clamp-2 drop-shadow-xs">
@@ -258,7 +249,7 @@ export default function Tile({
           : "text-slate";
 
   return (
-    <div className={`${base} flex-col items-center justify-center gap-0.5 text-center p-0.5`} title={tile.name}>
+    <div className={`${base} flex-col items-center justify-center gap-0.5 text-center p-0.5`}>
       <div className={tint}>
         <TileIcon kind={tile.kind} />
       </div>
@@ -280,7 +271,6 @@ function HousesIndicator({ houses }: { houses: number }) {
     return (
       <div
         className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center"
-        title="Hotel (Level 5)"
       >
         <svg
           viewBox="0 0 24 24"
@@ -311,7 +301,6 @@ function HousesIndicator({ houses }: { houses: number }) {
   return (
     <div
       className="absolute inset-0 z-10 pointer-events-none flex items-center justify-center"
-      title={`${houses} House${houses > 1 ? "s" : ""}`}
     >
       <svg
         viewBox="0 0 24 24"
