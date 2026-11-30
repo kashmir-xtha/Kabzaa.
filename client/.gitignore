@@ -23,9 +23,3 @@ dist-ssr
 *.sln
 *.sw?
 .env
-
-#temporary during production
-vite.config.ts
-src/game/socket.ts
-
-
