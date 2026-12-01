@@ -172,7 +172,7 @@ function handleTwist(room: Room, player: Player) {
           return `${p.nickname} landed on Start and collected $500.`;
         }
         else {
-          nextPos = 30; // Position for Prison
+          nextPos = 10; // Position for Prison
           p.position = nextPos;
           return "Caught giving corruption! Sentence to Prison!";
         }

@@ -41,36 +41,36 @@ export function groupHouseCost(id: string | undefined): number {
   return GROUPS.find((g) => g.id === id)?.houseCost ?? 50;
 }
 
-export const HOUSE_RENT_MULTIPLIERS = [5, 15, 45, 80, 125];
+export const HOUSE_RENT_MULTIPLIERS = [5, 15, 25, 35, 45];
 export const MAX_HOUSES = 4;
 export const HOTEL_LEVEL = 5;
 
-export const JAIL_POSITION = 30;
+export const JAIL_POSITION = 10;
 export const PASS_GO_AMOUNT = 300;      // Awarded when passing through Start
 export const LAND_START_AMOUNT = 500;      // Awarded when landing directly on Start
 export const JAIL_BAIL = 50;
 
 export const BOARD: BoardTile[] = [
   { index: 0, kind: "start", name: "Start" },
-  { index: 1, kind: "property", name: "Kathmandu", group: "nepal", price: 60, rent: 2 },
+  { index: 1, kind: "property", name: "Kathmandu", group: "nepal", price: 60, rent: 6 },
   { index: 2, kind: "treasure", name: "Treasure" },
-  { index: 3, kind: "property", name: "Pokhara", group: "nepal", price: 60, rent: 4 },
+  { index: 3, kind: "property", name: "Pokhara", group: "nepal", price: 60, rent: 8 },
   { index: 4, kind: "tax", name: "Income Tax", taxAmount: undefined },
   { index: 5, kind: "transit", name: "South Transit", price: 200 },
-  { index: 6, kind: "property", name: "Kazan", group: "russia", price: 100, rent: 6 },
+  { index: 6, kind: "property", name: "Kazan", group: "russia", price: 100, rent: 8 },
   { index: 7, kind: "twist", name: "Twist" },
-  { index: 8, kind: "property", name: "Petersburg", group: "russia", price: 100, rent: 6 },
-  { index: 9, kind: "property", name: "Moscow", group: "russia", price: 120, rent: 8 },
-  { index: 10, kind: "wager", name: "High Stakes" },
-  { index: 11, kind: "property", name: "Valencia", group: "spain", price: 140, rent: 10 },
+  { index: 8, kind: "property", name: "Petersburg", group: "russia", price: 100, rent: 10 },
+  { index: 9, kind: "property", name: "Moscow", group: "russia", price: 120, rent: 10 },
+  { index: 10, kind: "jail", name: "Prison" },
+  { index: 11, kind: "property", name: "Valencia", group: "spain", price: 140, rent: 12 },
   { index: 12, kind: "utility", name: "Hydro Works", price: 250 },
-  { index: 13, kind: "property", name: "Barcelona", group: "spain", price: 140, rent: 10 },
-  { index: 14, kind: "property", name: "Madrid", group: "spain", price: 160, rent: 12 },
+  { index: 13, kind: "property", name: "Barcelona", group: "spain", price: 140, rent: 14 },
+  { index: 14, kind: "property", name: "Madrid", group: "spain", price: 160, rent: 14 },
   { index: 15, kind: "transit", name: "West Transit", price: 200 },
-  { index: 16, kind: "property", name: "Berlin", group: "germany", price: 180, rent: 14 },
+  { index: 16, kind: "property", name: "Berlin", group: "germany", price: 180, rent: 16 },
   { index: 17, kind: "treasure", name: "Treasure" },
-  { index: 18, kind: "property", name: "Frankfurt", group: "germany", price: 180, rent: 14 },
-  { index: 19, kind: "property", name: "Munich", group: "germany", price: 200, rent: 16 },
+  { index: 18, kind: "property", name: "Frankfurt", group: "germany", price: 180, rent: 16 },
+  { index: 19, kind: "property", name: "Munich", group: "germany", price: 200, rent: 18 },
   { index: 20, kind: "rest", name: "Vacation" },
   { index: 21, kind: "property", name: "Osaka", group: "japan", price: 220, rent: 18 },
   { index: 22, kind: "twist", name: "Twist" },
@@ -78,14 +78,14 @@ export const BOARD: BoardTile[] = [
   { index: 24, kind: "property", name: "Tokyo", group: "japan", price: 240, rent: 20 },
   { index: 25, kind: "transit", name: "North Transit", price: 200 },
   { index: 26, kind: "property", name: "Birmingham", group: "uk", price: 260, rent: 22 },
-  { index: 27, kind: "property", name: "Manchester", group: "uk", price: 260, rent: 22 },
+  { index: 27, kind: "property", name: "Manchester", group: "uk", price: 260, rent: 24 },
   { index: 28, kind: "utility", name: "Power Co.", price: 250 },
-  { index: 29, kind: "property", name: "London", group: "uk", price: 280, rent: 24 },
-  { index: 30, kind: "jail", name: "Prison" },
+  { index: 29, kind: "property", name: "London", group: "uk", price: 280, rent: 26 },
+  { index: 30, kind: "wager", name: "High Stakes" },
   { index: 31, kind: "property", name: "Sharjah", group: "uae", price: 300, rent: 26 },
-  { index: 32, kind: "property", name: "Abu Dhabi", group: "uae", price: 300, rent: 26 },
+  { index: 32, kind: "property", name: "Abu Dhabi", group: "uae", price: 300, rent: 28 },
   { index: 33, kind: "treasure", name: "Treasure" },
-  { index: 34, kind: "property", name: "Dubai", group: "uae", price: 320, rent: 28 },
+  { index: 34, kind: "property", name: "Dubai", group: "uae", price: 320, rent: 30 },
   { index: 35, kind: "transit", name: "East Transit", price: 200 },
   { index: 36, kind: "twist", name: "Twist" },
   { index: 37, kind: "property", name: "Los Angeles", group: "usa", price: 350, rent: 35 },

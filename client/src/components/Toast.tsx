@@ -34,12 +34,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className={`notch-sm px-4 py-3 text-sm font-medium shadow-lg border ${
+            className={`px-4 backdrop-blur-2xl py-3 text-sm font-medium shadow-lg border ${
               t.kind === "error"
-                ? "bg-signal/15 border-signal text-parchment"
+                ? "border-signal text-parchment"
                 : t.kind === "success"
-                ? "bg-teal/15 border-teal text-parchment"
-                : "bg-ink-raised-2 border-ink-border text-parchment"
+                ? "border-teal text-parchment"
+                : "border-ink-border text-parchment"
             }`}
           >
             {t.message}
